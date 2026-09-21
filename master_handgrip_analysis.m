@@ -38,11 +38,9 @@ analyze_auditory_bias_after_surprise(paths);
 
 
  %%  ── 4. EEG: Pre-processing & analysis  ────────────────────────────
-EEG_processing % open and manually walk through all steps!! 
+EEG_preprocessing % open and manually walk through all steps!! 
 ERP = effort_erp(paths, 'sub001');     % doPlot defaults to 1
 
- 
- 
  
 %% ------------------- GROUP ANALYSIS -------------------------------
 %% ── 1. Pupil group averages, loop through subjects ───────────────

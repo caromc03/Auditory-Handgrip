@@ -1,7 +1,7 @@
 # Data folders (not pushed to GitHub)
-subject_task_data/
+data/
+analysis/
 tests/
-raw EEG/
 figures/
 task_code/Task_Data/
 
