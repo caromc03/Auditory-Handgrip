@@ -1,0 +1,10 @@
+# Data folders (not pushed to GitHub)
+subject_task_data/
+tests/
+raw EEG/
+figures/
+task_code/Task_Data/
+
+# OS / editor cruft
+.DS_Store
+*.asv
