@@ -7,11 +7,11 @@ function schedule = mergedTask_buildSchedule(prefs)
 %
 % Training: 2 subblocks (nSoundTrials each), one LOW-dominant and one
 % HIGH-dominant. Order follows the SESSION-1 main effort order
-% (prefs.main.effortSubblockOrder, which auditory_paths sets per session;
-% training only runs in session 1, so that order is the session-1 order).
-% Banners say "Practice block 1/2".
+% (prefs.main.effortSubblockOrder; for the training run, sessionNum = 0,
+% auditory_paths sets it to the session-1 order). Banners say "Practice block 1/2".
+% The training run (prefs.isTraining / sessionNum 0) has NO main block.
 %
-% Main: 2 subblocks per session block. Banners say "Subblock 1/2".
+% Main (sessions 1 and 2): 2 subblocks per session block. Banners say "Subblock 1/2".
 
 schedule = struct('phase', {}, 'effortType', {}, 'dominantEffortType', {}, ...
     'subblockType', {}, 'mainBlockType', {}, 'doFeedback', {}, ...
@@ -59,7 +59,16 @@ if prefs.training.enable
     end
 end
 
-%% Main blocks
+%% Main blocks (none in the training run)
+sessionNum = 1;
+if isfield(prefs, 'sessionNum') && ~isempty(prefs.sessionNum)
+    sessionNum = prefs.sessionNum;
+end
+isTraining = (isfield(prefs, 'isTraining') && ~isempty(prefs.isTraining) && logical(prefs.isTraining)) || sessionNum == 0;
+if isTraining
+    return;   % practice blocks only
+end
+
 validMain = cellstr(upper(string(prefs.canonicalMainBlockTypes)));
 if isfield(prefs.main, 'includedMainBlockTypes') && ~isempty(prefs.main.includedMainBlockTypes)
     includedMain = cellstr(upper(string(prefs.main.includedMainBlockTypes)));
@@ -116,10 +125,6 @@ if isempty(effortSubblocks)
     error('At least one effort subblock type must be included.');
 end
 
-sessionNum = 1;
-if isfield(prefs, 'sessionNum')
-    sessionNum = prefs.sessionNum;
-end
 if sessionNum < 1 || sessionNum > numel(mainBlocks)
     error('mergedTask_buildSchedule: sessionNum %d is out of range (1..%d).', sessionNum, numel(mainBlocks));
 end

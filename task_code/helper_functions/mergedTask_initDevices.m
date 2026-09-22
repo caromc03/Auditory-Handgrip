@@ -1,7 +1,7 @@
 function [devices, prefs, ioObj] = mergedTask_initDevices(paths, prefs, window)
 % mergedTask_initDevices
 
-if nargin < 3 %#ok<INUSD>
+if nargin < 3 
     window = [];
 end
 
@@ -240,11 +240,11 @@ if nargin < 3
     audioPrefs = struct();
 end
 vals = {};
-vals{end+1} = requestedFs; %#ok<AGROW>
+vals{end+1} = requestedFs; 
 if isfield(audioPrefs, 'forceDeviceDefaultRate') && audioPrefs.forceDeviceDefaultRate
-    vals{end+1} = devRate; %#ok<AGROW>
+    vals{end+1} = devRate; 
 end
-vals{end+1} = []; %#ok<AGROW>
+vals{end+1} = []; 
 
 candidates = {};
 for i = 1:numel(vals)

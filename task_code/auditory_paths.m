@@ -1,39 +1,6 @@
 function [paths] = auditory_paths(whichComp, subjectID, sessionNum)
 % auditory_paths
 % Returns all file-system paths used by the merged auditory + effort task.
-%
-% Usage:
-%   paths = auditory_paths(whichComp)                        % machine paths only
-%   paths = auditory_paths(whichComp, subjectID, sessionNum) % full subject paths
-%
-% whichComp  : 1 = current Mac test machine, 2 = lab Windows computer
-% subjectID  : subject identifier string, e.g. 'sub001'
-% sessionNum : 1 or 2 (which session to run for this subject)
-%
-% selectedHRTF is auto-loaded from the subject's HRTF calibration result file.
-% Block order and per-session effort order are counterbalanced across 8 orders
-% (full factorial) by subject number.
-%
-% COUNTERBALANCING TABLE (8 orders, repeats every 8 subjects):
-%   Full factorial of 3 binary factors:
-%     (a) which block runs in session 1 (the other runs in session 2),
-%     (b) session-1 effort-subblock order,
-%     (c) session-2 effort-subblock order (independent of session 1).
-%   Block abbreviations: CP=CHANGEPOINT  OB=ODDBALL
-%
-%   Order  S1block  S2block  S1 effort (Sub1->Sub2)  S2 effort (Sub1->Sub2)
-%    1     CP       OB       LOW -> HIGH             LOW -> HIGH
-%    2     CP       OB       LOW -> HIGH             HIGH -> LOW
-%    3     CP       OB       HIGH -> LOW             LOW -> HIGH
-%    4     CP       OB       HIGH -> LOW             HIGH -> LOW
-%    5     OB       CP       LOW -> HIGH             LOW -> HIGH
-%    6     OB       CP       LOW -> HIGH             HIGH -> LOW
-%    7     OB       CP       HIGH -> LOW             LOW -> HIGH
-%    8     OB       CP       HIGH -> LOW             HIGH -> LOW
-%
-%   orderIdx = mod(subjectNumber - 1, 8) + 1, so subjects 1 and 9 share order 1, etc.
-%   The effort order returned in paths.subject.effortSubblockOrder is the one for
-%   the CURRENT sessionNum.
 
 if nargin < 1, whichComp = 1; end
 if nargin < 2, subjectID = ''; end
@@ -121,9 +88,14 @@ if ~isempty(subjectID)
     end
     orderIdx = mod(subNum - 1, 8) + 1;
 
-    % Clamp session to the two-session design for indexing the per-session effort order.
+    % sessionNum 0 = the TRAINING run (calibration + practice blocks, no main block). Its
+    % practice effort order follows the session-1 effort order. Otherwise clamp to the
+    % two-session design for indexing the per-session effort order.
+    isTraining = (sessionNum == 0);
     sessionForOrder = sessionNum;
-    if sessionForOrder < 1 || sessionForOrder > 2
+    if isTraining
+        sessionForOrder = 1;
+    elseif sessionForOrder < 1 || sessionForOrder > 2
         warning('auditory_paths: sessionNum %g out of range (expected 1 or 2); clamping for counterbalancing.', sessionNum);
         sessionForOrder = min(max(round(sessionForOrder), 1), 2);
     end
@@ -142,7 +114,8 @@ if ~isempty(subjectID)
 
     paths.subject.id                  = char(subjectID);
     paths.subject.selectedHRTF        = selectedHRTF;
-    paths.subject.sessionNum          = sessionNum;
+    paths.subject.sessionNum          = sessionNum;      % 0 = training run, 1 / 2 = main sessions
+    paths.subject.isTraining          = isTraining;
     paths.subject.orderIndex          = orderIdx;
     paths.subject.mainBlockOrder      = local_mainOrders{orderIdx};
     paths.subject.effortSubblockOrder = local_effortOrdersBySession{orderIdx}{sessionForOrder};
@@ -159,16 +132,24 @@ if ~isempty(subjectID)
 
     resultsDir = fullfile(paths.task.subjectData, paths.subject.id);
     paths.subject.results.dir = resultsDir;
-    % Each session saves to its own file; calibrationFile always points to session 1
+    % Each run saves to its own file: <id>_grip_training.mat for the training run and
+    % <id>_grip_session<N>.mat for the main sessions. The handgrip calibration is done in
+    % the training run, so calibrationFile always points to the training file.
+    if isTraining
+        runTag = 'training';
+    else
+        runTag = sprintf('session%d', sessionNum);
+    end
+    paths.subject.runTag = runTag;
     paths.subject.results.sessionFile = fullfile(resultsDir, ...
-        sprintf('%s_grip_session%d.mat', paths.subject.id, sessionNum));
+        sprintf('%s_grip_%s.mat', paths.subject.id, runTag));
     paths.subject.results.logFile     = fullfile(resultsDir, ...
-        sprintf('%s_grip_session%d.log', paths.subject.id, sessionNum));
+        sprintf('%s_grip_%s.log', paths.subject.id, runTag));
     paths.subject.calibrationFile     = fullfile(resultsDir, ...
-        sprintf('%s_grip_session1.mat', paths.subject.id));
+        sprintf('%s_grip_training.mat', paths.subject.id));
 else
     paths.subject = struct('id', '', 'selectedHRTF', '', 'sounds', '', 'sessionNum', 1, ...
-        'orderIndex', 1, ...
+        'isTraining', false, 'runTag', 'session1', 'orderIndex', 1, ...
         'mainBlockOrder',      {{'CHANGEPOINT','ODDBALL'}}, ...
         'effortSubblockOrder', {{'LOW_EFFORT','HIGH_EFFORT'}}, ...
         'effortOrderBothSessions', {{{'LOW_EFFORT','HIGH_EFFORT'}, {'LOW_EFFORT','HIGH_EFFORT'}}}, ...

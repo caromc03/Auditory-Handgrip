@@ -29,7 +29,7 @@ end
 % Keep successful MAIN trials
 keep = true(height(T),1);
 if ismember('phase', T.Properties.VariableNames)
-    keep = keep & strcmpi(string(T.phase), 'MAIN');
+    keep = keep & strcmpi(cellstr(string(T.phase)), 'MAIN');
 end
 if ismember('success', T.Properties.VariableNames)
     keep = keep & logical(T.success);

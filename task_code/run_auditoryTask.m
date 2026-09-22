@@ -8,6 +8,12 @@ function [data] = run_auditoryTask(paths, prefs)
 %   prefs = auditoryTaskprefs(paths);
 %   data = run_auditoryTask(paths, prefs);
 %
+% Runs, in this order (see master_script):
+%   sessionNum 0 = TRAINING run: handgrip calibration, instructions, practice blocks.
+%                  master_script then shows the explainer simulation_auditoryTask.
+%   sessionNum 1 and 2 = one main block each: calibration loaded from the training file,
+%                  HRTF sweep, short reminder of this block's environment, the block.
+%
 % For handgrip on the lab machine, recommended startup is:
 %   SetupBiopac(1,20);
 %   StartAcquisitionNoDaemon();
@@ -128,21 +134,22 @@ try
 
     data.taskStart = GetSecs();
 
-    %% Calibration (session 1) or silent load from session 1 data (session 2)
-    if local_pref(prefs, 'sessionNum', 1) == 1
+    %% Calibration (training run) or silent load from the training file (sessions 1 and 2)
+    if local_is_training(prefs)
         data.calibration = mergedTask_runCalibration(window, devices, prefs, abortKey);
     else
-        sess1File = paths.subject.calibrationFile;
-        if exist(sess1File, 'file') ~= 2
-            error('Session 1 data file not found; cannot load calibration.\nExpected: %s\nComplete session 1 first.', sess1File);
+        calFile = paths.subject.calibrationFile;
+        if exist(calFile, 'file') ~= 2
+            error(['Training data file not found; cannot load the handgrip calibration.\nExpected: %s\n' ...
+                   'Run the training session first (sessionNum = 0 in master_script).'], calFile);
         end
-        S1 = load(sess1File, 'data');
-        if ~isfield(S1, 'data') || ~isfield(S1.data, 'calibration') || isempty(fieldnames(S1.data.calibration))
-            error('No calibration struct found in session 1 file: %s', sess1File);
+        ST = load(calFile, 'data');
+        if ~isfield(ST, 'data') || ~isfield(ST.data, 'calibration') || isempty(fieldnames(ST.data.calibration))
+            error('No calibration struct found in the training file: %s', calFile);
         end
-        data.calibration = S1.data.calibration;
-        fprintf('Session 2: calibration loaded from session 1 (lowThr=%.4fV, highThr=%.4fV).\n', ...
-            data.calibration.lowThr, data.calibration.highThr);
+        data.calibration = ST.data.calibration;
+        fprintf('Session %d: calibration loaded from the training run (lowThr=%.4fV, highThr=%.4fV).\n', ...
+            local_pref(prefs, 'sessionNum', 1), data.calibration.lowThr, data.calibration.highThr);
     end
     mergedTask_saveSession(data, prefs);
 
@@ -160,13 +167,13 @@ try
         mergedTask_waitOrAbort(prefs.task.baselineTime, abortKey);
     end
 
-    %% Instructions (session 1 only; session 2 goes straight to the pre-MAIN sweep)
-    if local_pref(prefs, 'sessionNum', 1) == 1
+    %% Instructions (training run only; sessions 1 and 2 go straight to the pre-MAIN sweep + reminder)
+    if local_is_training(prefs)
         mergedTask_showIntro(window, prefs, abortKey, textures);
     end
 
     % Sound-calibration playback: left-to-right HRTF sweep after the instructions, before
-    % the training block (session 1 only; session 2 gets the pre-MAIN sweep further below).
+    % the practice blocks (training run only; sessions 1 and 2 get the pre-MAIN sweep further below).
     if prefs.training.enable
         mergedTask_playSoundSweep(window, devices, prefs, abortKey);
     end
@@ -201,6 +208,7 @@ try
                 % It runs BEFORE the MAIN_BLOCK_START trigger, so it lies outside the block in the
                 % EEG / pupil record; its start and end are logged (see local_run_block_reminder).
                 if local_pref(prefs, 'simulationBlock', 0)
+                    data = local_log_marker(data, devices, prefs, sprintf('SIM_REMINDER_START_%s', upper(spec.mainBlockType)));
                     data = local_run_block_reminder(data, window, devices, prefs, spec.mainBlockType, abortKey);
                 end
                 currentMainBlockIndex = spec.mainBlockIndex;
@@ -512,7 +520,12 @@ try
     mergedTask_saveSession(data, prefs);
 
     Screen('FillRect', window.onScreen, prefs.bgColor);
-    DrawFormattedText(window.onScreen, 'Task complete!\n\nSaving and cleaning up...', 'center', 'center', prefs.txtColor);
+    if local_is_training(prefs)
+        doneMsg = 'Practice complete!\n\nSaving and cleaning up...';
+    else
+        doneMsg = 'Task complete!\n\nSaving and cleaning up...';
+    end
+    DrawFormattedText(window.onScreen, doneMsg, 'center', 'center', prefs.txtColor);
     Screen('Flip', window.onScreen);
     mergedTask_waitOrAbort(1.0, abortKey);
 
@@ -625,7 +638,7 @@ end
 function data = local_run_block_reminder(data, window, devices, prefs, blockType, abortKey)
 % In-task reminder of one environment (simulation_blockReminder). A problem inside the reminder
 % must never cost a session: anything except a user abort is downgraded to a warning.
-data = local_log_marker(data, devices, prefs, sprintf('SIM_REMINDER_START_%s', upper(char(blockType))));
+% (The SIM_REMINDER_START marker is logged by the caller, so it survives a TAB abort inside the reminder.)
 info = struct('shown', false, 'blockType', upper(char(blockType)), 'tStart', NaN, 'tEnd', NaN, 'durationSec', NaN);
 try
     info = simulation_blockReminder(window, prefs, devices, blockType, abortKey);
@@ -659,6 +672,12 @@ if isstruct(devices) && isfield(devices, 'useEL') && devices.useEL && local_pref
     catch
     end
 end
+end
+
+function tf = local_is_training(prefs)
+% The training run is sessionNum 0: handgrip calibration + instructions + practice blocks, no main block.
+tf = (isfield(prefs, 'isTraining') && ~isempty(prefs.isTraining) && logical(prefs.isTraining)) || ...
+     (local_pref(prefs, 'sessionNum', 1) == 0);
 end
 
 function v = local_pref(s, fieldName, defaultValue)

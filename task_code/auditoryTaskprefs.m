@@ -1,11 +1,6 @@
 function [prefs] = auditoryTaskprefs(paths)
 % auditoryTaskprefs
 % Merged auditory + effort task preferences.
-% Subject identity and all file-system paths live in paths.subject.*
-% (returned by auditory_paths). Call auditory_paths first:
-%
-%   paths = auditory_paths(whichComp, subjectID, sessionNum);
-%   prefs = auditoryTaskprefs(paths);
 
 if nargin < 1 || ~isfield(paths, 'subject') || isempty(paths.subject.id)
     error('auditoryTaskprefs requires paths with paths.subject populated. Call auditory_paths(whichComp, subjectID, sessionNum) first.');
@@ -15,15 +10,10 @@ prefs = struct();
 
 %% Subject identity (read from paths)
 prefs.subjectID    = paths.subject.id;
-prefs.sessionNum   = paths.subject.sessionNum;
+prefs.sessionNum   = paths.subject.sessionNum;   % 0 = training run, 1 / 2 = main sessions
+prefs.isTraining   = (prefs.sessionNum == 0);    % training run = handgrip calibration + intro + practice blocks, no main block
 prefs.selectedHRTF = paths.subject.selectedHRTF;
 prefs.subjectHRTF  = prefs.selectedHRTF;
-
-%% In-task reminder of the statistical environment
-% 1 = right before a CHANGEPOINT main block re-explain ONLY the Changepoint environment, and right
-%     before an ODDBALL main block ONLY the Oddball environment (short text + short animation;
-%     see prefs.sim.reminder at the bottom of this file).  0 = off.
-% The full explainer, simulation_auditoryTask(prefs, paths), is unchanged and still run on its own.
 prefs.simulationBlock = 1;
 
 %% Task-level settings
@@ -32,38 +22,21 @@ prefs.task.baselineTime     = 10;
 prefs.task.fixationSize     = 12;
 prefs.task.fixationDur      = 1.0;  % retained for compatibility
 prefs.task.preTrialFixationSec = 0.5;  % fixation before each trial's effort cue (pupil baseline)
-% Background for the POST-SOUND fixation only (the pupil baseline for localization AND
-% prediction). Set to the mean luminance of the arc-response screens (~0.6% of white) so
-% baseline-correcting those windows isn't contaminated by a light reflex at arc onset.
-% Exact target depends on resolution: RGB ~1.5 @1920x1080 or 1680x1050, ~1.0 @2560x1440.
-% [2 2 2] is the closest 8-bit value; if your PTB color range is 0-1/floating-point with
-% dithering, use the fractional value (e.g. 1.5/255). The pre-cue (effort) fixation stays black.
 prefs.task.baselineBgColor     = [10 10 10];
-% Background for the PRE-CUE fixation only (the pupil baseline for the EFFORT response).
-% Matched to the SQUEEZE screen's mean luminance (constant bar + effort/instruction text) so
-% baseline-correcting the effort response isn't contaminated by a light reflex. ~1% of white at
-% 1920x1080 (~RGB 2.5), ~0.5% at 2560x1440 (~RGB 1.4). The bar part is exact but the TEXT part is
-% estimated, so verify on the real squeeze screen with a photometer. Matches the squeeze (effort
-% exertion); the cue sub-phase is dimmer (~0.4%), so if you analyze the anticipatory cue window
-% separately it would want its own (dimmer) baseline.
 prefs.task.preCueBaselineBgColor = [15 15 15];
 prefs.task.debug            = false;
 prefs.task.fullScreen       = true;
 prefs.task.debugRect        = [0 0 1200 900];
 
 %% Animated/gamified theme (bee & picnic variant)
-% When true, swaps the instructions and three sprites: the picnic basket replaces the
-% head, a swatter replaces the cursor dot (rotated outward along the arc), and a bee
-% hovers at the true sound angle during feedback. The classic theme is untouched when
-% false. Themed PNGs have black backgrounds and no alpha, so they are color-keyed to
-% transparent at load (see local_load_sprite_rgba in run_auditoryTask).
+
 prefs.animated = true;
 prefs.anim.swatterSize      = 120;  % on-screen swatter size (px)
 prefs.anim.swatterRotOffset = 0;    % deg added to the outward rotation (tune to the swatter PNG's native orientation)
 prefs.anim.swatterOffset    = 20;   % px beyond the arc radius to lift the swatter outward (cosmetic only; does NOT change the recorded angle). ~5 mm on a typical 24" 1080p monitor.
 prefs.anim.beeSize          = 100;  % on-screen bee size (px)
 prefs.anim.beeOffset        = 70;   % px beyond the arc radius to hover the bee at the true angle
-prefs.anim.basketScale      = 0.80; % picnic-basket size in the arc window, as a fraction of the
+prefs.anim.basketScale      = 0.60; % picnic-basket size in the arc window, as a fraction of the
                                     % shared head size (1.0 = same as classic head; lower = smaller)
 prefs.anim.alphaKeyThresh   = 40;   % brightness 0-255 below which themed-sprite pixels become transparent
 prefs.task.skipSyncTests    = true;
@@ -81,26 +54,15 @@ prefs.task.eventCountTolerance    = 0.05;  % +/- tolerance band around hazardRat
                                            % minEventCount = round((hazardRate - tol) * nTrials)
                                            % maxEventCount = round((hazardRate + tol) * nTrials)
 
-% Inter-event run-length bounds: number of NON-event sounds between two consecutive
-% changepoint/oddball events. Enforced constructively in mergedTask_generateSequence.
-%   floor -> at least this many non-event sounds after each event (events >= floor+1 trials apart)
-%   cap   -> force an event after this many event-free sounds (~2x the mean run length 1/hazardRate)
-% NOTE: the floor alone would dilute the realized event rate below hazardRate; the generator
-% compensates by solving for an internal free-phase coin probability so the realized event rate
-% still centers on hazardRate. hazardRate stays the target/labelled rate used everywhere else.
 prefs.task.minSoundsBetweenEvents = 2;     % >= 2 non-event sounds after each event before the next can fire
 prefs.task.maxSoundsBetweenEvents = round(2 / prefs.task.hazardRate);  % cap on event-free run (~13 at hazard 0.15)
-
-% Feedback timing relative to events: suppress feedback on the event trial and for this many
-% trials after it, so feedback can only occur at event + guard + 1 or later (lead-in trials
-% before the first event stay eligible). Separate knob from the sequence floor above.
 prefs.task.feedbackEventGuard     = 2;     % feedback allowed at event+3 or later (guard = 2)
 
 %% Session and counterbalancing (determined by subject number in auditory_paths)
 prefs.sessionNum = paths.subject.sessionNum;
 
 %% Training and main schedule
-prefs.training.enable        = (prefs.sessionNum == 1);   % training only in session 1
+prefs.training.enable        = prefs.isTraining;   % practice blocks only in the training run (sessionNum = 0)
 prefs.training.subblockType  = 'RANDOM';
 prefs.training.nSoundTrials  = 6;   % trials per training subblock (2 subblocks total: LOW-dominant + HIGH-dominant)
 prefs.training.effortMixPct  = 0.70; % fraction of dominant-effort trials per training subblock (same logic as main)
@@ -108,11 +70,7 @@ prefs.training.doFeedback    = true;
 prefs.training.doPrediction  = true;
 prefs.training.nFeedbackTrialsPerSubblock = 6;  % random feedback trials per training subblock
 
-% Main-task structure:
-%   MAIN BLOCKS = auditory model type (CHANGEPOINT / ODDBALL)
-%   SUBBLOCKS   = effort condition (LOW-dominant / HIGH-dominant, mixed per trial)
-% Order is counterbalanced by subject number (set in auditory_paths).
-% Each session (1 or 2) runs ONE main block (2 effort subblocks).
+
 prefs.main.nSoundTrialsPerSubblock    = 85;
 prefs.main.nFeedbackTrialsPerSubblock = 5;    % random feedback trials per MAIN subblock
 prefs.main.effortMixPct               = 0.70; % fraction of trials with the dominant effort type
@@ -144,8 +102,13 @@ prefs.eyelinkCalType         = 'HV9';
 % Compact tracker name: e.g. S001S1 (strips 'sub' prefix, appends session number)
 compactID = regexprep(upper(prefs.subjectID), '[^A-Z0-9]', '');
 compactID = regexprep(compactID, '^SUB', 'S');  % 'SUB001' -> 'S001'
-prefs.edfBase         = sprintf('%sS%d', compactID, prefs.sessionNum);  % e.g. 'S001S1' (<=8 chars)
-prefs.edfFullName     = sprintf('%s_eye_session%d.edf', lower(prefs.subjectID), prefs.sessionNum);  % e.g. 'sub001_eye_session1.edf'
+if prefs.isTraining
+    prefs.edfBase     = sprintf('%sT', compactID);                                              % e.g. 'S001T'
+    prefs.edfFullName = sprintf('%s_eye_training.edf', lower(prefs.subjectID));                 % e.g. 'sub001_eye_training.edf'
+else
+    prefs.edfBase     = sprintf('%sS%d', compactID, prefs.sessionNum);                          % e.g. 'S001S1' (<=8 chars)
+    prefs.edfFullName = sprintf('%s_eye_session%d.edf', lower(prefs.subjectID), prefs.sessionNum);  % e.g. 'sub001_eye_session1.edf'
+end
 prefs.eyelinkReceiveFile     = true;   % transfer EDF from tracker to results dir on cleanup
 
 prefs.triggerPulseMs    = 20;
@@ -255,18 +218,15 @@ prefs.effortCue.highLabelColor      = [109, 130, 154];  % must match lowLabelCol
 prefs.localization.radius           = 480;
 prefs.localization.arc_color        = [111, 132, 134]; %[60, 85, 160];
 prefs.localization.dotSize          = 40;
-% Response marker (the white dot used for the prediction phase in the animated theme,
-% and for localization+prediction in the classic theme). Isoluminance-matched to the
-% ~50% arc family so the marker doesn't introduce a luminance change vs the arcs.
-% (In the animated theme the LOCALIZATION marker is the swatter sprite, not this dot.)
+
 prefs.responseMarkerColor           = [128, 128, 128];   % ~50.2% luminance
 prefs.localization.textSize         = 40;
 prefs.localization.textFont         = 'Arial';
 
 prefs.fdbk.radius               = 480;
 prefs.fdbk.arc_color            = [111, 132, 134]; %[60, 85, 160];
-prefs.fdbk.correctArc           = [48, 145, 96];    % isoluminance-matched to base arc in NATIVE/sRGB gamma (~21.6%)
-prefs.fdbk.incorrectArc         = [183, 108, 94];   % isoluminance-matched to base arc in NATIVE/sRGB gamma (~21.6%)
+prefs.fdbk.correctArc           = [48, 145, 96];    
+prefs.fdbk.incorrectArc         = [183, 108, 94];   
 prefs.fdbk.dotSize              = 40;
 prefs.fdbk.cThresh              = pi ./ 10;
 prefs.fdbk.duration             = 1.0;
@@ -277,7 +237,7 @@ prefs.fdbk.textSize             = 40;
 prefs.fdbk.textFont             = 'Arial';
 
 prefs.prediction.radius         = 480;
-prefs.prediction.arc_color      = [97, 136, 132];   % isoluminance-matched to ~50% (was [75,105,102]=38.6%)
+prefs.prediction.arc_color      = [97, 136, 132];  
 prefs.prediction.arcThickness   = 10;
 prefs.prediction.textSize       = 40;
 prefs.prediction.textFont       = 'Arial';
@@ -285,15 +245,10 @@ prefs.prediction.textFont       = 'Arial';
 %% Visual colors
 prefs.bgColor          = [0 0 0];
 prefs.txtColor         = [210 210 210];
-prefs.barBackColor     = [128 128 128];  % isoluminant with barFillColor so the bar is a
-                                          % constant-luminance rectangle in FIXED mode: fill level and
-                                          % LOW/HIGH threshold position read as hue/position, not brightness.
-                                          % (Use [25 25 25] for the classic dark bar if not luminance-controlling.)
-                                          % 2026-09-17: [128 128 128] MEASURED 30.1 cd/m2 = the target. The old [136 136 136]
-                                          % was never measured and is ~13% brighter than the new fill (estimate).
+prefs.barBackColor     = [128 128 128];  
 prefs.barFrameColor    = [100 100 100];
-prefs.barFillColor     = [50 137 180];   % photometer-matched 2026-09-17 (was [55 145 190] = +12%)
-prefs.thrLineColor     = [177 117 41];   % photometer-matched 2026-09-17 (was [190 125 45] = +14.5%)
+prefs.barFillColor     = [50 137 180];  
+prefs.thrLineColor     = [177 117 41];   
 
 %% Image paths
 prefs.images.head           = paths.task.images.head;
@@ -312,7 +267,6 @@ prefs.images.hive           = paths.task.images.hive;
 
 %% For simulation 
 % ---- Pre-task explainer (simulation_auditoryTask) overrides -------------
-
 prefs.sim.sigma     = prefs.task.sigma;            % bell-spread SD (deg)
 prefs.sim.cpMu1     = -40;                         % in CP hive location before
 prefs.sim.cpMu2     = 35;                              % CP hive location after

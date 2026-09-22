@@ -1,11 +1,11 @@
-# Task prefs reference
+# Task prefs reference (2026-09-21)
 
 Reference for fields set in `auditoryTaskprefs.m` (merged auditory + effort task,
 animated bee/picnic variant). Subject identity and all file-system paths live in
 `paths.subject.*` returned by `auditory_paths`. Call paths first:
 
 ```matlab
-paths = auditory_paths(whichComp, subjectID, sessionNum);
+paths = auditory_paths(whichComp, subjectID, sessionNum);   % sessionNum: 0 = training run, 1 / 2 = main sessions
 prefs = auditoryTaskprefs(paths);
 ```
 
@@ -14,9 +14,13 @@ order are counterbalanced by subject number (8 orders) and session number.
 
 ## Subject identity (read from paths)
 - `prefs.subjectID` — subject identifier.
-- `prefs.sessionNum` — 1 or 2.
+- `prefs.sessionNum` — **0 = training run** (calibration + intro + practice blocks), 1 or 2 = main session.
+- `prefs.isTraining` — `sessionNum == 0`.
 - `prefs.selectedHRTF` — calibrated HRTF folder name.
 - `prefs.subjectHRTF` — alias of `selectedHRTF`.
+
+## In-task reminder
+- `prefs.simulationBlock` — `1`: in sessions 1 and 2, right before the main block, re-explain only that block's environment (short text + short animation, `simulation_blockReminder`). `0`: off. The training run has no main block, so no reminder. The full explainer (`simulation_auditoryTask`) is separate and runs from `master_script` after the training run.
 
 ## Task
 - `prefs.task.baseline` — run baseline fixation before task.
@@ -25,18 +29,19 @@ order are counterbalanced by subject number (8 orders) and session number.
 - `prefs.task.fixationDur` — legacy pre-effort fixation duration (fallback for `preTrialFixationSec`).
 - `prefs.task.preTrialFixationSec` — fixation before each trial's effort cue (pupil baseline).
 - `prefs.task.postSoundFixationSec` — fixation after sound, before localization arc.
-- `prefs.task.preCueBaselineBgColor` — background of the PRE-CUE fixation (effort pupil baseline); matched to the squeeze/cue luminance. `[15 15 15]`.
-- `prefs.task.baselineBgColor` — background of the POST-SOUND fixation (localization/prediction pupil baseline); matched to the arc-response screens. `[8 8 8]`.
+- `prefs.task.preCueBaselineBgColor` — background of the PRE-CUE fixation (effort pupil baseline). `[15 15 15]`.
+- `prefs.task.baselineBgColor` — background of the POST-SOUND fixation (localization/prediction pupil baseline). `[10 10 10]`.
 - `prefs.task.debug` — debug mode toggle.
 - `prefs.task.fullScreen` — open full screen if true.
 - `prefs.task.debugRect` — window size in non-fullscreen mode.
 - `prefs.task.skipSyncTests` — skip PTB sync tests.
+- `prefs.task.useIdentityClut` — **keep `true`.** `mergedTask_openWindow` loads the identity gamma table right after opening the window; every color below was photometer-matched in that state.
 - `prefs.task.doPredict` — allow prediction questions.
 - `prefs.task.hazardRate` — changepoint/oddball hazard (labelled/target rate).
-- `prefs.task.sigma` — generative noise / drift SD, degrees (CP: obs noise; OB: walk SD).
+- `prefs.task.sigma` — generative noise / drift SD, degrees (CP: obs noise; OB: walk SD). Also the explainer's bell spread.
 - `prefs.task.frontSoundDeg` — internal valid sound angles, `90:1:270` (1° grid).
-- `prefs.task.abortKeyName` — abort key.
-- `prefs.task.advanceKeyName` — instruction-advance key.
+- `prefs.task.abortKeyName` — abort key (TAB).
+- `prefs.task.advanceKeyName` — instruction-advance key (SPACE).
 - `prefs.task.minEventAngleDist` — min |angle diff| at an event (deg).
 - `prefs.task.eventCountTolerance` — ± band around hazardRate for sequence quality check.
 - `prefs.task.minSoundsBetweenEvents` — floor: non-event sounds after each event.
@@ -45,23 +50,24 @@ order are counterbalanced by subject number (8 orders) and session number.
 
 ## Animated theme (bee & picnic)
 - `prefs.animated` — enable themed sprites/instructions.
-- `prefs.anim.swatterSize` — on-screen swatter size, px.
+- `prefs.anim.swatterSize` — on-screen swatter size, px (120).
 - `prefs.anim.swatterRotOffset` — deg added to swatter outward rotation.
-- `prefs.anim.beeSize` — on-screen bee size, px.
+- `prefs.anim.swatterOffset` — px beyond the arc radius to lift the swatter (cosmetic; the recorded angle is unchanged).
+- `prefs.anim.beeSize` — on-screen bee size, px (100).
 - `prefs.anim.beeOffset` — px beyond arc radius to hover the bee at the true angle.
-- `prefs.anim.basketScale` — picnic-basket size as fraction of shared head size.
-- `prefs.anim.alphaKeyThresh` — brightness (0–255) below which themed-sprite pixels become transparent.
+- `prefs.anim.basketScale` — picnic-basket size as fraction of the shared head size (1.00; the head size is 190–300 px depending on the screen, so the basket is larger than the 120 px swatter by design; ~0.65 makes them similar).
+- `prefs.anim.alphaKeyThresh` — brightness (0–255) below which themed-sprite pixels become transparent (40). The black gaps inside the redrawn sprites and the `[12 12 12]` background of `low.png`/`high.png` fall under it.
 
-## Training (session 1 only)
-- `prefs.training.enable` — true when `sessionNum == 1`.
+## Training (training run only)
+- `prefs.training.enable` — `= prefs.isTraining` (true only when `sessionNum == 0`).
 - `prefs.training.subblockType` — sequence type used in training (`RANDOM`).
-- `prefs.training.nSoundTrials` — trials per training subblock (2 subblocks total).
-- `prefs.training.effortMixPct` — fraction of dominant-effort trials per training subblock.
+- `prefs.training.nSoundTrials` — trials per practice subblock (2 subblocks total).
+- `prefs.training.effortMixPct` — fraction of dominant-effort trials per practice subblock.
 - `prefs.training.doFeedback` — show feedback in training.
 - `prefs.training.doPrediction` — ask predictions in training.
-- `prefs.training.nFeedbackTrialsPerSubblock` — feedback trials per training subblock.
+- `prefs.training.nFeedbackTrialsPerSubblock` — feedback trials per practice subblock.
 
-Training effort order follows the **session-1 main effort order** (`prefs.main.effortSubblockOrder`).
+Practice effort order follows the **session-1 main effort order**: for the training run `auditory_paths` returns the session-1 order in `prefs.main.effortSubblockOrder`.
 
 ## Main schedule
 - `prefs.main.nSoundTrialsPerSubblock` — trials per effort subblock.
@@ -69,11 +75,11 @@ Training effort order follows the **session-1 main effort order** (`prefs.main.e
 - `prefs.main.effortMixPct` — fraction of dominant-effort trials.
 - `prefs.main.maxConsecutiveSameEffort` — max consecutive same-effort trials.
 - `prefs.main.includedMainBlockTypes` — `{CHANGEPOINT, ODDBALL}`.
-- `prefs.main.mainBlockOrder` — both-session block order (from `auditory_paths`).
-- `prefs.main.includedEffortSubblockTypes` — `{LOW_EFFORT, HIGH_EFFORT}` (NO_EFFORT removed).
-- `prefs.main.effortSubblockOrder` — current session's effort order (from `auditory_paths`).
+- `prefs.main.mainBlockOrder` — both-session block order (from `auditory_paths`); also the order the explainer presents the environments.
+- `prefs.main.includedEffortSubblockTypes` — `{LOW_EFFORT, HIGH_EFFORT}`.
+- `prefs.main.effortSubblockOrder` — current run's effort order (from `auditory_paths`).
 
-Each session runs ONE main block (its model) with TWO effort subblocks.
+Each main session runs ONE main block (its model) with TWO effort subblocks. The training run runs no main block.
 
 ## Canonical labels (fixed for trigger codes)
 - `prefs.canonicalEffortTypes` — `{LOW_EFFORT, HIGH_EFFORT}`.
@@ -87,8 +93,8 @@ Each session runs ONE main block (its model) with TWO effort subblocks.
 - `prefs.simulatedEffortDelaySec` — fake squeeze delay.
 - `prefs.useEyeLink` / `prefs.doEyelinkCal` / `prefs.sendEyelinkMsgs` — EyeLink toggles.
 - `prefs.eyelinkDummyMode` / `prefs.eyelinkEnableCallbacks` / `prefs.eyelinkCalType` — EyeLink config.
-- `prefs.edfBase` — compact tracker EDF basename (≤8 chars, e.g. `S001S1`).
-- `prefs.edfFullName` — full descriptive EDF name (e.g. `sub001_eye_session1.edf`).
+- `prefs.edfBase` — compact tracker EDF basename (≤8 chars): `S001T` for the training run, `S001S1` / `S001S2` for the sessions.
+- `prefs.edfFullName` — full EDF name: `sub001_eye_training.edf`, `sub001_eye_session1.edf`, `sub001_eye_session2.edf`.
 - `prefs.eyelinkReceiveFile` — transfer EDF off tracker on cleanup.
 - `prefs.useParallelPort` — use EEG trigger port.
 - `prefs.triggerPulseMs` — trigger pulse duration.
@@ -137,6 +143,8 @@ Each session runs ONE main block (its model) with TWO effort subblocks.
 - `prefs.calibrationBarHeadroomFrac` — calibration bar headroom.
 - `prefs.calibrationBarMinimum` — minimum calibration bar max.
 
+The calibration runs in the training run only; sessions 1 and 2 load `data.calibration` from `<id>_grip_training.mat`.
+
 ## Audio
 - `prefs.audio.sampleRate` — preferred playback rate (falls back to device default / `[]`).
 - `prefs.audio.channels` — playback channels.
@@ -161,110 +169,94 @@ Each session runs ONE main block (its model) with TWO effort subblocks.
 - `prefs.responseArc.scale` — requested arc size multiplier.
 - `prefs.responseArc.minRadius` — minimum arc radius.
 - `prefs.responseArc.instructionY` — instruction text Y.
-- `prefs.responseArc.labelTextSize` / `labelPadTop` / `labelPadSide` — arc labels.
+- `prefs.responseArc.labelTextSize` / `labelPadTop` / `labelPadSide` — arc labels (drawn under the swatter/bee since 2026-09).
 - `prefs.responseArc.headScale` / `minHeadSize` / `maxHeadSize` — head/basket image sizing.
 
 ## Effort-cue display
 - `prefs.effortCue.titleTextSize` / `releaseTextSize` / `instructionTextSize` / `statusTextSize` — text sizes.
 - `prefs.effortCue.statusColor` — bottom-left trial status color.
 - `prefs.effortCue.imageTextSize` / `imageScale` / `imageVertOffset` / `textTopMargin` — cue image layout.
-- `prefs.effortCue.lowBgColor` / `lowLabelColor` — LOW cue colors. `lowBgColor = [12 12 12]` (raised from black to lift the cue to the squeeze/fixation luminance for pupil baselining).
-- `prefs.effortCue.highBgColor` / `highLabelColor` — HIGH cue colors. `highBgColor = [12 12 12]` (must match LOW).
+- `prefs.effortCue.lowBgColor` / `lowLabelColor` — LOW cue colors: `[12 12 12]` / `[109 130 154]`.
+- `prefs.effortCue.highBgColor` / `highLabelColor` — HIGH cue colors: `[12 12 12]` / `[109 130 154]` (must match LOW).
 
 ## Localization / feedback / prediction screens
 - `prefs.localization.radius` / `arc_color` / `dotSize` / `textSize` / `textFont`.
-- `prefs.responseMarkerColor` — response-dot color (prediction phase in animated theme; localization+prediction in classic). `[128 128 128]`, isoluminant with the base arc (~21.6% on the sRGB curve).
+- `prefs.responseMarkerColor` — response-dot color (prediction phase in animated theme; localization+prediction in classic). `[128 128 128]`.
 - `prefs.fdbk.radius` / `arc_color` / `correctArc` / `incorrectArc` / `dotSize` / `cThresh` / `duration` / `errorMargin` / `arcThickness` / `corrThickness` / `textSize` / `textFont`.
 - `prefs.prediction.radius` / `arc_color` / `arcThickness` / `textSize` / `textFont`.
 
-## Visual colors (current values)
-- `prefs.bgColor` = `[0 0 0]`
-- `prefs.txtColor` = `[210 210 210]`
-- `prefs.barBackColor` = `[136 136 136]`
-- `prefs.barFrameColor` = `[100 100 100]`
-- `prefs.barFillColor` = `[55 145 190]`
-- `prefs.thrLineColor` = `[190 125 45]`
+## Explainer and reminder (`prefs.sim.*`)
+Defaults and wording live in `simulation_functions/sim_defaults.m`; anything set here overrides them. Angles are DISPLAY degrees (−90 left, 0 front, +90 right).
+- `prefs.sim.sigma` — bell-spread SD (`= prefs.task.sigma`).
+- `prefs.sim.cpMu1` / `cpMu2` — Changepoint: hive before / after the jump (−40 / 35).
+- `prefs.sim.cpBeeOff1` / `cpBeeOff2` — bee offsets around each hive position (6 each; the count shown = list length unless `nBeesCP` is set).
+- `prefs.sim.obStart` / `obSteps` / `obOddball` / `obReversionSteps` — Oddball: hive start, drift steps, the stray bee, steps after it.
+- `prefs.sim.fadeFrames` / `holdSec` / `stepPauseSec` / `phasePauseSec` — timing of the full explainer.
+- `prefs.sim.beeMode` — `'crossfade'` (one bee visible at a time) or `'accumulate'`.
+- Not set in prefs but available: `playSound` (true), `nBeesCP`, `nStepsOB`, `nReversionOB`, `curveFrames`, `arrowFrames`, geometry (`beeOffset`, `hiveOffset`, `arrowOffset`, `curveBase`, `curveAmp`, sizes), colors (`arcColor` = localization arc, `curveColor` = mustard `[143 129 29]`, `arrowColor` = gray `[128 128 128]`), text sizes, and every text string under `prefs.sim.txt.*` (`s1title/s1body`, `s2title/s2body`, `cpDesc/cpSub/cpBody`, `obDesc/obSub/obBody`, `s7title/s7body`, narration `cpN1..cpN5`, `obN1/obN3/obN4`).
+
+Reminder (`prefs.sim.reminder.*`, applied on top for `simulation_blockReminder` only):
+- `nBeesCP` (3), `nStepsOB` (3), `nReversionOB` (2) — how much of each animation is shown (uses the first N entries of the lists above).
+- `fadeFrames` (20), `curveFrames` (1 = bell curve appears at once), `arrowFrames` (25), `holdSec` (0.6), `stepPauseSec` (0.5), `phasePauseSec` (2.0), `playSound` (true).
+- `prefs.sim.reminder.txt.remTitle` (`'Reminder: %s'`), `.cpRemBody`, `.obRemBody` — reminder wording.
 
 ## Image paths
 - `prefs.images.head` — head image (basket in animated theme) for arc screens.
 - `prefs.images.rest` — rest image.
-- `prefs.images.squeezeLow` / `squeezeHigh` — squeeze cue images (used as effort-cue fallbacks).
-- `prefs.images.effortCueLow` / `effortCueHigh` — dedicated effort-cue images.
-- `prefs.images.picnic` / `bee` / `swatter` / `hive` — animated-theme sprites.
+- `prefs.images.squeezeLow` / `squeezeHigh` — squeeze cue images (effort-cue fallbacks).
+- `prefs.images.effortCueLow` / `effortCueHigh` — dedicated effort-cue images (`low.png`, `high.png`).
+- `prefs.images.picnic` / `bee` / `swatter` / `hive` — animated-theme sprites; `hive` is used by the explainer and the reminder, and on the training intro's first page the bee is shown instead.
 
-## RGB color summary (for isoluminance checks)
+## Colors: measured values (426C, 2026-09-17, identity CLUT)
 
-Luminances are **physical luminance on the native/sRGB gamma curve** (% of full white) — what this non-linearized monitor actually emits. (Linear-in-code values would be ~2x these; they do not apply here.)
+Monitor: black 1.28 cd/m²; gun maxima above black R 23.81, G 84.79, B 8.01; white 120.7 cd/m² (guns add up to within 2.3 %); per-gun curves ≈ gamma 2.0. **Target for every condition-relevant color: 29.94 cd/m²** (the localization arc), tolerance ±3 %. Readings are in `colorCheck_426C_<date>.csv`; the monitor characterization is `monitorRamps_426C_<date>.mat` (needed by `colorLumCheck.m`).
 
-### Pref-defined colors
-- Screen background `prefs.bgColor` = `[0 0 0]` — 0%
-- Main text `prefs.txtColor` = `[210 210 210]` — ~64%
-- Effort bar fill `prefs.barFillColor` = `[55 145 190]` — ~24.8%
-- Effort bar background `prefs.barBackColor` = `[136 136 136]` — ~24.8% (**matched to fill** → constant-luminance bar)
-- Effort bar outline `prefs.barFrameColor` = `[100 100 100]` — ~12.7%
-- Threshold line `prefs.thrLineColor` = `[190 125 45]` — ~25.8%
-- Bottom status (arc screens) `prefs.instructions.subtleStatusColor` = `[130 130 130]` — ~22.3%
-- Bottom status (effort screen) `prefs.effortCue.statusColor` = `[150 150 150]` — ~30.5%
-- Effort-cue label (LOW/HIGH) `prefs.effortCue.lowLabelColor`/`highLabelColor` = `[82 99 118]` — ~12%
-- Localization arc `prefs.localization.arc_color` = `[111 132 134]` — ~21.6% (base)
-- Feedback base arc `prefs.fdbk.arc_color` = `[111 132 134]` — ~21.6%
-- Feedback correct arc `prefs.fdbk.correctArc` = `[48 145 96]` — ~21.7% (**matched to base arc**)
-- Feedback incorrect arc `prefs.fdbk.incorrectArc` = `[183 108 94]` — ~21.6% (**matched to base arc**)
-- Prediction arc `prefs.prediction.arc_color` = `[97 136 132]` — ~21.8%
-- Response marker dot `prefs.responseMarkerColor` = `[128 128 128]` — ~21.6% (**matched to base arc**)
-- Effort-cue background `prefs.effortCue.low/highBgColor` = `[12 12 12]` — ~0.49% (gray field; lifts the cue to the squeeze level)
-- Pre-cue fixation bg `prefs.task.preCueBaselineBgColor` = `[15 15 15]` — ~0.49% (effort baseline)
-- Post-sound fixation bg `prefs.task.baselineBgColor` = `[8 8 8]` — ~0.25% (localization/prediction baseline)
+### Pref colors that carry condition information (all at target)
+| Field | RGB | Measured (cd/m²) | Note |
+|---|---|---|---|
+| `localization.arc_color`, `fdbk.arc_color` | `[111 132 134]` | 29.94 | defines the target |
+| `responseMarkerColor` | `[128 128 128]` | 30.12 | |
+| `fdbk.correctArc` | `[48 145 96]` | 29.55 | |
+| `fdbk.incorrectArc` | `[183 108 94]` | 29.25 | |
+| `prediction.arc_color` | `[97 136 132]` | 30.40 | |
+| `effortCue.low/highLabelColor` | `[109 130 154]` | within ±3 % | was `[82 99 118]` = 18.2 |
+| `barFillColor` | `[50 137 180]` | within ±3 % | was `[55 145 190]` = 33.5 |
+| `thrLineColor` | `[177 117 41]` | within ±3 % | was `[190 125 45]` = 34.3 |
+| `barBackColor` | `[128 128 128]` | 30.12 | was `[136 136 136]`, never measured |
+
+### Other pref colors (identical across conditions; not matched)
+| Field | RGB | Luminance |
+|---|---|---|
+| `bgColor` | `[0 0 0]` | 1.28 (black level) |
+| `task.baselineBgColor` | `[10 10 10]` | not measured; ≈ 1.5 from the ramps |
+| `effortCue.low/highBgColor` | `[12 12 12]` | not measured; ≈ 1.6 |
+| `task.preCueBaselineBgColor` | `[15 15 15]` | not measured; ≈ 1.7 |
+| `barFrameColor` | `[100 100 100]` | not measured; ≈ 19 |
+| `instructions.subtleStatusColor` | `[130 130 130]` | not measured; ≈ 31 |
+| `effortCue.statusColor` | `[150 150 150]` | not measured; ≈ 41 |
+| `txtColor` (text, fixation cross) | `[210 210 210]` | not measured; ≈ 80 |
 
 ### Hard-coded colors in task code
-- Effort/calibration bar end labels: `[150 150 150]`
-- `mergedTask_drawMarker` default fallback: `[255 255 255]` (only when no color is passed)
-- Response dot now uses `prefs.responseMarkerColor` (not `window.white`) in `mergedTask_collectArcResponse` and `mergedTask_showFeedback`
-- HRTF sweep dot: `window.white` (pre-task demo, not a measurement window)
+- Effort/calibration bar end labels: `[150 150 150]`.
+- `mergedTask_drawMarker` default fallback: `[255 255 255]` (only when no color is passed).
+- HRTF sweep: arc `[110 110 110]`, dim labels `[130 130 130]`, dot `window.white` (demo, not a measurement window).
+- `mergedTask_drawFixation` uses `prefs.txtColor`; `window.white` = `[255 255 255]` = 120.7 cd/m².
 
-### Notes
-- `window.white` / `window.black` come from Psychtoolbox display indices; typically `[255 255 255]` / `[0 0 0]` in 8-bit RGB.
-- Themed PNGs (bee, swatter, basket, hive) are color-keyed to transparent at load using `prefs.anim.alphaKeyThresh`.
-- Image files may contain colors not listed here.
+### Palette (all measured at 29.94 cd/m² ± 3 % unless noted) — for pictures, schematics and any new element
+gray `128 128 128` · teal-gray `111 132 134` · slate blue `109 130 154` · teal `97 136 132` · green `48 145 96` · salmon red `183 108 94` · blue `50 137 180` · ochre `177 117 41` · mustard `143 129 29` · orange `193 109 34` · red `234 80 70` · pink `193 101 135` · purple `184 97 193` · violet (first guess `136 107 248` failed; use the corrected value from the last `colorCheck` CSV) · sky blue `94 128 196` · aqua `33 141 150` · lime `101 140 31` · olive `124 133 80` · tan `155 122 94` · beige `139 126 105` · basket brown `180 113 82`.
+Picture-only, dimmer on purpose: blanket red `205 62 50` (≈ 22 cd/m², estimated). Real white and cream cannot exist in the set; use beige/gray, and black for dark parts.
+
+### Sprites
+`bee.png`, `picnic.png`, `swatter.png`, `low.png`, `high.png` contain only palette colors plus the background (`[0 0 0]`, or `[12 12 12]` for the cue pictures). Coloured share of the image: bee ≈ 12 %, basket ≈ 26 %, swatter ≈ 8 %, low 4.1 %, high 4.6 %. `hive.png`, `head.png`, `squeezeHigh.png` are still the original approximations (hive body ≈ `232 185 90`, ≈ 74 cd/m² estimated). Run new pictures through `recolorToPalette.m`.
 
 ## Luminance / pupil control
 
-This task runs on a **non-linearized display** (native ~2.2/sRGB gamma): `mergedTask_openWindow`
-opens the window with default gamma and loads no correction LUT, and `loadLinearGammaTable` is
-only a cleanup-time reset (it loads an identity ramp then closes). So physical luminance follows
-the **sRGB curve**, and all luminances quoted here are physical % of full white on that curve.
+The window runs with the **identity gamma table** (`prefs.task.useIdentityClut`), and the numbers above are photometer readings, not curve estimates. What is controlled:
 
-### Per-window screen luminance (approx, at 1920×1080)
-- Pre-cue fixation (effort baseline): bg `[15 15 15]` → ~0.49%
-- Effort cue (LOW/HIGH): gray bg `[12 12 12]` + line art → ~0.49%
-- Effort squeeze: constant-luminance bar + text on black → ~0.49%
-- Sound playback: black → ~0%
-- Post-sound fixation (localization/prediction baseline): bg `[8 8 8]` → ~0.25%
-- Localization / prediction: arc + basket + marker → ~0.25%
-- Feedback: arc + correctness arc + basket + bee → slightly above the arc screens
+- **Between conditions.** LOW and HIGH cues share the background `[12 12 12]` and the label color; `low.png`/`high.png` have the same line color and nearly the same coloured area (4.1 % vs 4.6 %). Correct and incorrect feedback arcs are isoluminant (valence by hue only). The FIXED-mode effort bar is constant-luminance (`barBackColor` = `barFillColor` = target), so fill level and threshold position read as hue/position, not brightness. The block model changes only the sound sequence.
+- **Baselines.** The effort response is baseline-corrected to the pre-cue fixation (`[15 15 15]`); localization and prediction to the post-sound fixation (`[10 10 10]`). These two grays were chosen to match the mean luminance of the following screens.
 
-### Baseline → window matching
-- **Effort** response is baseline-corrected to the **pre-cue fixation**, matched to the effort
-  phase. The cue and squeeze were equalized (gray cue background) so this single baseline covers
-  both the anticipatory cue window and the squeeze.
-- **Localization and prediction** are baseline-corrected to the **post-sound fixation**, matched
-  to the arc-response screens.
-- The two fixations sit at different grays because the effort phase (~0.49%) and the arc phase
-  (~0.25%) are genuinely different brightness; each baseline matches its own phase, so baseline
-  correction is not contaminated by a light reflex at stimulus onset.
-
-### Condition controls (so luminance never covaries with condition)
-- LOW vs HIGH effort cues are luminance-matched to each other.
-- The FIXED-mode effort bar is constant-luminance (`barBackColor` matched to `barFillColor`), so
-  fill level and the LOW/HIGH threshold-line position read as hue/position, not brightness.
-- Feedback correct vs incorrect arcs are isoluminant (valence carried by hue only).
-- All other visuals are identical across conditions (conditions differ in the sound sequence).
-
-### Caveats
-- These are **sRGB-curve estimates**; "native ≈ sRGB/2.2" is itself an assumption, and the
-  squeeze/cue figures rely on an estimate of text luminance.
-- 8-bit color is coarse near black (steps ~0.4%), so the dark grays can only be set to the nearest
-  code value.
-- **Verify everything with a photometer** on the actual rig: the three effort-phase windows should
-  read equal (~0.49%) and the post-sound fixation should equal the arc screen (~0.25%); nudge the
-  gray code values by ±a few as needed.
+Caveats:
+- The two fixation grays were **set by estimate, not measured as whole screens**, and the arc/feedback screens changed when the sprites were redrawn. A whole-screen photometer check (fixation vs cue/squeeze screen; fixation vs arc screen) is still open (see `ISSUES_register.md`).
+- 8-bit color is coarse near black, so the dark grays can only be set to the nearest code value.
+- The color matching is specific to the 426C monitor, its current brightness settings, the room lighting and the identity CLUT. Re-run `colorLumCheck.m` in `'colors'` mode (20 screens, ~15 min) before data collection and after any change; if a color drifts outside ±3 %, paste the corrected table it prints into `colorLumCheck.m`, confirm, then copy the values into `auditoryTaskprefs.m` and `recolorToPalette.m`.

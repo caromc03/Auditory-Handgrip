@@ -1,23 +1,5 @@
 function simulation_auditoryTask(prefs, paths)
-% simulation_auditoryTask  Pre-task explainer for the two statistical
-% environments (Changepoint and Oddball) the listener will face.
-%
-% Standalone teaching animation. Run ONCE, on its own, before the main task.
-% It opens its own window and does NO recording / triggers / eyelink. If `paths`
-% is supplied it also plays the participant's spatialised stimulus at each bee's
-% angle (reusing the task's audio path); without `paths`, or if audio can't
-% start, it runs silently.
-%
-%   USAGE (from master_script, after prefs + paths are built):
-%       simulation_auditoryTask(prefs, paths);
-%
-% The two environments are shown in the SAME order the participant will meet
-% them in the main task (prefs.main.mainBlockOrder), and each is labelled with
-% its technical name -- (Changepoint) / (Oddball) -- under the title.
-%
-% Tunables + wording live in simulation_functions/sim_defaults.m; override any via prefs.sim.
-% (The short in-task reminder, simulation_blockReminder, uses the same file.)
-% NOTE: matches the task's PTB patterns but is NOT run on a display here.
+% simulation_auditoryTask  Pre-task explainer for the two statistical environments (Changepoint and Oddball).
 
 if nargin < 1 || isempty(prefs)
     error('simulation_auditoryTask:prefs', 'Pass the prefs struct built by auditoryTaskprefs.');
@@ -26,7 +8,7 @@ if nargin < 2, paths = []; end
 
 sim = sim_defaults(prefs, 'full');   % shared with simulation_blockReminder (simulation_functions/sim_defaults.m)
 
-% Psychtoolbox must be on the path (Screen is PTB's core MEX function).
+% Psychtoolbox must be on the path 
 if ~exist('Screen', 'file')
     error('simulation_auditoryTask:noPTB', ['Psychtoolbox is not on the MATLAB path ' ...
         '(the function Screen was not found). Add Psychtoolbox to the path -- e.g. run ' ...
@@ -137,8 +119,8 @@ end
 
 function local_closeAudio(devices)
 if ~isempty(devices) && isstruct(devices) && isfield(devices, 'pah') && ~isempty(devices.pah)
-    try, PsychPortAudio('Stop', devices.pah); end %#ok<TRYNC>
-    try, PsychPortAudio('Close', devices.pah); end %#ok<TRYNC>
+    try, PsychPortAudio('Stop', devices.pah); end 
+    try, PsychPortAudio('Close', devices.pah); end 
 end
 end
 

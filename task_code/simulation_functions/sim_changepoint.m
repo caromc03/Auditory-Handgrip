@@ -54,9 +54,6 @@ end
 
 % ======================================================================
 function offs = local_beeOffsets(provided, n, sigma)
-% Return n bee offsets. Use the provided list where available; if n exceeds it,
-% extend deterministically (same every run) with a fixed sigma-scaled spread so
-% nBeesCP can be increased without editing the offset list.
 provided = provided(:)';
 if n <= numel(provided)
     offs = provided(1:max(0, n));

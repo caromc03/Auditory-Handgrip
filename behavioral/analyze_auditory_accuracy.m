@@ -13,7 +13,6 @@ if ~exist(outDir, 'dir'), mkdir(outDir); end
 %% Plot style colors (same palette as analyze_pupil_handgrip)
 color_high = [0.3, 0.5, 0.3];
 color_low = [0.2, 0.3, 0.5];
-color_no = [0.7, 0.2, 0.2];
 color_avg = [0.15, 0.15, 0.15];
 color_cp = [0.2, 0.6, 0.8];
 color_ob = [0.7, 0.2, 0.5];
@@ -26,7 +25,7 @@ T = S.data.trials;
 % Keep successful MAIN trials with perceptual report
 keep = true(height(T),1);
 if ismember('phase', T.Properties.VariableNames)
-    keep = keep & strcmpi(string(T.phase), 'MAIN');
+    keep = keep & strcmpi(cellstr(string(T.phase)), 'MAIN');
 end
 if ismember('success', T.Properties.VariableNames)
     keep = keep & logical(T.success);
@@ -49,6 +48,11 @@ isOB = subType == "ODDBALL";
 fprintf('Perceptual accuracy trials:\n');
 fprintf('  CHANGEPOINT: %d\n', sum(isCP));
 fprintf('  ODDBALL: %d\n', sum(isOB));
+if ismember('sessionNum', T.Properties.VariableNames)
+    for sn = unique(double(T.sessionNum))'
+        fprintf('  session %d: %d trials (%s)\n', sn, sum(double(T.sessionNum) == sn), strjoin(unique(cellstr(subType(double(T.sessionNum) == sn)))', '+'));
+    end
+end
 
 %% Figure 1: CP vs OB pooled across effort
 figure('Position', [100 100 1100 900]);
