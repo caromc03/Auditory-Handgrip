@@ -1,0 +1,21 @@
+# Subject data — never committed (patient privacy / large files)
+raw/
+
+# Pipeline outputs — generated, not source
+results/
+
+# MATLAB build artefacts
+*.asv
+*.m~
+slprj/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# VS Code
+.vscode/
+
+# MATLAB session files
+octave-workspace

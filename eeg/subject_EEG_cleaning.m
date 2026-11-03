@@ -1,37 +1,70 @@
-function [to_interp, to_reject, to_ICAreject] = subject_EEG_cleaning(subno)
-% SUBJECT_EEG_CLEANING  Per-subject cleaning specifications for the auditory
-% effort EEG pipeline.
+function [to_interp, to_reject, to_ICAreject, found] = subject_EEG_cleaning(cleanKey)
+% SUBJECT_EEG_CLEANING  Per-subject cleaning specifications for the auditory effort EEG pipeline.
 %
+%   cleanKey      subject ID, e.g. 'sub002': one spec per EEG recording, i.e. per continuous file
+%                 <id>_all.vhdr (training + session 1 + session 2). A subject recorded one file per
+%                 run gets one case per run, keyed '<id>_<run>' (e.g. 'sub001_session1').
 %   to_interp     cell array of channel labels to interpolate (spherical)
-%   to_reject     epoch numbers to reject (combine first- AND second-pass here)
-%   to_ICAreject  ICA component numbers to remove (blinks / eye movements)
+%   to_reject     epoch numbers to reject. Epochs are numbered over the WHOLE recording in sound-onset
+%                 order: training epochs first, then session 1, then session 2. EEG_preprocessing prints
+%                 each run's range after epoching, and effort_eeg_rmscheck prints flagged trials already
+%                 converted to this numbering. Keep the passes as separate named lists (see the template)
+%                 so it stays clear where each number came from.
+%   to_ICAreject  ICA component numbers to remove (eye, and heart if identified)
+%   found         true if a case exists for cleanKey. EEG_preprocessing errors when it is false unless
+%                 firstPass = true, so a typo in a case label cannot silently give zero rejections.
 %
-% Add a new "case <subno>" block for each subject. Leave any of the three
-% empty ({} or []) if there is nothing to reject for that category.
-%
-% Workflow reminder:
-%   1st pass  -> run preprocessing, inspect RMS plots, fill to_interp/to_reject
-%   ICA       -> run ICA, inspect components, fill to_ICAreject
-%   2nd pass  -> add second-pass epochs to to_reject, re-run through filtering
+% Workflow reminder (EEG_preprocessing steps):
+%   5-6  clean + inspect before ICA -> fill to_interp and the first to_reject list, repeat until clean
+%   7-8  ICA + components           -> fill to_ICAreject
+%   9-10 remove + final check       -> add the final-check list to to_reject, re-run 5, 7 (weights reused), 9
 
 to_interp    = {};
 to_reject    = [];
 to_ICAreject = [];
+found        = true;
 
-switch subno
+switch cleanKey
 
-    % ---- Caro auditory-effort subjects 
-    % case 1
-    %     to_interp    = {}; channels noisy and want to interpolate
-    %     to_reject    = []; trials to reject keep below 50 
-    %     to_ICAreject = [];
+    % ---- template ----
+    % case 'sub00X'
+    %     to_interp    = {'P8'};                       % channels to interpolate (check alpha first)
+    %     preICA       = [];                           % step 6: muscle / electrode noise / huge artifacts
+    %     finalCheck   = [];                           % step 10: flagged on the filtered data
+    %     to_reject    = [preICA, finalCheck];
+    %     to_ICAreject = [1 2];                        % eye components (and heart if identified)
+
 
     case 'sub001'
-        to_interp    = {'AF8', 'Fp2', 'TP10', 'FT10'};
-        to_reject    = [6, 18, 105, 160:166, 170:178, 183:192, 195, 197:208, 211:220, 222]; % added second pass 17, 170:174, 195, 222
-        to_ICAreject = [1, 2, 3];
-    
+        to_interp    = {'F5', 'Fp1', 'TP9', 'TP10', 'P8'};
+        preICA       = [];
+        finalCheck   = [117 309 312 313 314 316 317 343 344 345];
+        to_reject    = [preICA, finalCheck];
+        to_ICAreject = [1 2 6 7 9 11 13 14 17 18 19 24 25 26 27 28 30 31 32 33];
+        
+    case 'sub002'
+        to_interp    = {'TP10' 'AF7','F5','TP9','F7','CP2'};
+        preICA       = [];
+        finalCheck   = [350 71 78 79 103 104 153 156 349 351];
+        to_reject    = [preICA, finalCheck];
+        to_ICAreject = [1 2 37 23];
+        
+    case 'sub003'
+        to_interp    = {'TP9','TP10'};
+        preICA       = [];
+        finalCheck   = [13 14 15 135 136 213 214 215 224 225 226 231 232 234 306 343 344 354 410 411 416 417 418 429 430 431 440 441 442 443 446 464 466 467 468 469];
+        to_reject    = [preICA, finalCheck];
+        to_ICAreject = [1 2 3 4 5 22 58]; 
+        
+     case 'sub004'
+        to_interp    = {'Pz'};
+        preICA       = [136 271];
+        finalCheck   = [18 113 131 132 205 284 295 303 331 378];
+        to_reject    = [preICA, finalCheck];
+        to_ICAreject = [1 2 4 7 11 15 18 19 21 22]; % no CFA 
+        
     otherwise
-        warning('subject_EEG_cleaning: no cleaning spec for subject %d. Returning empty (first pass).', subno);
+        found = false;
+        warning('subject_EEG_cleaning: no cleaning spec for ''%s''. Returning empty lists (first pass only).', cleanKey);
 end
 end

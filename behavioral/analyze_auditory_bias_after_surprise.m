@@ -8,7 +8,7 @@ function analyze_auditory_bias_after_surprise(paths)
 % Lags are counted along the delivered-sound sequence of each subblock and reset at the next surprise.
 
 handgripMatPath = paths.mergedGripMat;
-outDir          = paths.figureDir;
+outDir          = paths.results.behavior;
 if ~isfile(handgripMatPath)
     error('Merged grip mat not found: %s\nRun merge_sessions(paths) first.', handgripMatPath);
 end

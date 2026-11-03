@@ -22,8 +22,11 @@ All functions receive a `paths` struct — NEVER hardcode paths.
   %   paths.pupilCsvClean{s}   cleaned pupil CSV
   %   paths.pupilMatClean{s}   cleaned pupil MAT
   %   paths.triggerAlignMat{s} trigger alignment table .mat
-  %   paths.figureDir          per-subject figure output folder
-  %   paths.groupFigureDir     group figure output folder
+  %   paths.results.behavior      per-subject behavioral figure output folder
+  %   paths.results.groupBehavior group behavioral figure output folder
+  %   paths.results.pupil         per-subject pupil figure output folder
+  %   paths.results.groupPupil    group pupil figure output folder
+  %   paths.results.erp           per-subject EEG/ERP figure output folder
   %   paths.allSubjects        cell array of all subject IDs for group analysis
 
 ### eyecleaning_handgrip.m
@@ -71,17 +74,17 @@ All functions receive a `paths` struct — NEVER hardcode paths.
   %   '2'    -> loads paths.gripMat{2}
   % Reads additionally: paths.pupilMatClean{s}, paths.triggerAlignMat{s}
   %   (for 'both': loads both sessions' pupil/alignment files)
-  % Writes figures to: paths.figureDir
+  % Writes figures to: paths.results.pupil
 
 ### analyze_auditory_accuracy.m
   analyze_auditory_accuracy(paths)
   % Reads: paths.mergedGripMat
-  % Writes: figures to paths.figureDir
+  % Writes: figures to paths.results.behavior
 
 ### analyze_auditory_prediction_accuracy.m
   analyze_auditory_prediction_accuracy(paths)
   % Reads: paths.mergedGripMat
-  % Writes: figures to paths.figureDir
+  % Writes: figures to paths.results.behavior
 
 ### analyze_auditory_perceptual_bias.m
   analyze_auditory_perceptual_bias(paths)
@@ -99,7 +102,7 @@ All functions receive a `paths` struct — NEVER hardcode paths.
   mean_analyze_pupil_handgrip(paths)
   % Loops over paths.allSubjects
   % Calls per-subject analyze_pupil_handgrip for each
-  % Averages and saves group figures to paths.groupFigureDir
+  % Averages and saves group figures to paths.results.groupPupil
 
 ---
 
@@ -264,7 +267,7 @@ All functions receive a `paths` struct — NEVER hardcode paths.
 
 ## 8. FIGURE OUTPUTS (analyze_pupil_handgrip.m)
 
-Saved to paths.figureDir/<subjectID>_<name>.png:
+Saved to paths.results.pupil/<subjectID>_<name>.png:
 
   threshold_aligned_pupil.png
     - x-axis: time re threshold crossing
@@ -296,14 +299,14 @@ eyecleaning_handgrip            pupilCsvRaw{s}                         pupilCsvC
 check_trigger_alignment         gripMat{s}, pupilCsvRaw{s}             triggerAlignMat{s}
 check_sampling_rates            gripMat{s}, pupilMatClean{s}           (console only)
 merge_sessions                  gripMat{1}, gripMat{2}                 mergedGripMat
-analyze_pupil_handgrip          gripMat or mergedGripMat,              figures in figureDir
+analyze_pupil_handgrip          gripMat or mergedGripMat,              figures in results.pupil
                                 pupilMatClean{s}, triggerAlignMat{s}
-analyze_auditory_accuracy       mergedGripMat                          figures in figureDir
-analyze_auditory_prediction_accuracy  mergedGripMat                    figures in figureDir
-analyze_auditory_perceptual_bias      mergedGripMat                    figures in figureDir
-analyze_auditory_bias_after_surprise  mergedGripMat                    figures in figureDir
-plot_task_sequence              mergedGripMat                          figures in figureDir
-mean_analyze_pupil_handgrip     all subjects' mergedGripMat            figures in groupFigureDir
+analyze_auditory_accuracy       mergedGripMat                          figures in results.behavior
+analyze_auditory_prediction_accuracy  mergedGripMat                    figures in results.behavior
+analyze_auditory_perceptual_bias      mergedGripMat                    figures in results.behavior
+analyze_auditory_bias_after_surprise  mergedGripMat                    figures in results.behavior
+plot_task_sequence              mergedGripMat                          figures in results.behavior
+mean_analyze_pupil_handgrip     all subjects' mergedGripMat            figures in results.groupPupil
 
 ---
 
@@ -322,6 +325,7 @@ mean_analyze_pupil_handgrip     all subjects' mergedGripMat            figures i
 2. Load data:  load(paths.mergedGripMat, 'data') or load(paths.gripMat{s}, 'data')
 3. Load pupil: load(paths.pupilMatClean{s}) for pupil_time / pupil_mean
 4. Apply clock offset from paths.triggerAlignMat{s} if using pupil times
-5. Save figures to: paths.figureDir
+5. Save figures to: paths.results.behavior (or paths.results.pupil / paths.results.erp if the
+   analysis is pupil- or EEG-specific)
 6. Register in master_handgrip_analysis.m under the appropriate step
 7. Add entry to README_analysis.md and this file

@@ -3,7 +3,9 @@ data/
 analysis/
 tests/
 figures/
-task_code/Task_Data/
+auditory_effort_task/Task_Data/
+auditory_effort_task/eyelinkData/
+auditory_effort_task/behavior_results/
 
 # OS / editor cruft
 .DS_Store

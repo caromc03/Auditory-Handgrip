@@ -6,7 +6,7 @@ function plot_angle_coverage(paths)
 % Usage: plot_angle_coverage(paths)
 
 handgripMatPath = paths.mergedGripMat;
-outDir          = paths.figureDir;
+outDir          = paths.results.behavior;
 if ~isfile(handgripMatPath)
     error('Merged grip mat not found: %s\nRun merge_sessions(paths) first.', handgripMatPath);
 end

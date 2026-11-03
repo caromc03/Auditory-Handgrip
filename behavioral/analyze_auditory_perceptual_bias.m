@@ -10,7 +10,7 @@ function analyze_auditory_perceptual_bias(paths)
 % comes from effort_pair_trials; the merged file must be merge_sessions v2 (unique subblock index).
 
 handgripMatPath = paths.mergedGripMat;
-outDir          = paths.figureDir;
+outDir          = paths.results.behavior;
 if ~isfile(handgripMatPath)
     error('Merged grip mat not found: %s\nRun merge_sessions(paths) first.', handgripMatPath);
 end

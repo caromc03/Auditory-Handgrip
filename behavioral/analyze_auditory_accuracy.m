@@ -4,7 +4,7 @@ function analyze_auditory_accuracy(paths)
 % Usage: analyze_auditory_accuracy(paths)
 
 handgripMatPath = paths.mergedGripMat;
-outDir          = paths.figureDir;
+outDir          = paths.results.behavior;
 if ~isfile(handgripMatPath)
     error('Merged grip mat not found: %s\nRun merge_sessions(paths) first.', handgripMatPath);
 end

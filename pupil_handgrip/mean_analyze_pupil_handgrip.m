@@ -10,11 +10,20 @@ function mean_analyze_pupil_handgrip(paths)
 % grip mat (merge_sessions) plus cleaned pupil CSVs and trigger alignment mats of both sessions.
 % Subjects with missing files are skipped and listed. Loading and the common time axis come from
 % effort_pupil_timeline, exactly as in the single-subject script.
+%
+% Pupil quality, the same rules as analyze_pupil_handgrip (thresholds from effort_pupil_timeline,
+% read here from L.rules and L.sessions):
+%   - a session flagged by the pupil session rule (L.sessions(k).excluded) is left out; a subject
+%     with no included session is skipped and listed;
+%   - a trial enters a window only if the chosen pupil signal has no tracking-loss sample in the
+%     trial's baseline window + aligned window and at most L.rules.maxInterpFrac of it is
+%     blink-interpolated (local_qc_mask, the same test as the single-subject script);
+%   - the effort curves of Figure 2 use the trials that passed the squeeze-aligned pupil rule.
 
 SESSION_MODE = 'both';   % 'both' (merged sessions), '1' or '2' (one session only), same for every subject
 
 allSubjects    = paths.allSubjects;
-groupFigureDir = paths.groupFigureDir;
+groupFigureDir = paths.results.groupPupil;
 if ~exist(groupFigureDir, 'dir'), mkdir(groupFigureDir); end
 
 %% Settings (must match analyze_pupil_handgrip)
@@ -41,7 +50,7 @@ threshold_axis_sec = threshold_axis_ms / 1000;
 squeeze_axis_sec   = squeeze_axis_ms   / 1000;
 sound_axis_sec     = sound_axis_ms     / 1000;
 resp_axis_sec      = resp_axis_ms      / 1000;
-cue_axis_ms = []; cue_axis_sec = [];   % set from the first subject's prefs (effortCueDisplaySec)
+cue_axis_ms = []; cue_axis_sec = []; CUE_DISPLAY_SEC = 1.0;   % set from the first subject's prefs (effortCueDisplaySec)
 
 %% Accumulators: one row per subject
 all_high_thr = [];  all_low_thr = [];
@@ -69,23 +78,41 @@ for s = 1:numel(allSubjects)
 
     data           = L.data;
     trialsAll      = L.trials;
+    vn             = trialsAll.Properties.VariableNames;
     pupil_time     = L.pupilTime;
     pupil_diam     = L.pupilDiam;
+    pupil_lost     = L.pupilLost;
+    pupil_interp   = L.pupilInterp;
+    maxFrac        = L.rules.maxInterpFrac;
     has_eff        = L.hasEffort;
     eff_time       = L.effortTime;
     eff_volt       = L.effortV;
     lowThr         = L.lowThr;
     highThr        = L.highThr;
 
-    % MAIN, successful, single-sound trials
+    % Pupil session rule: sessions flagged by the timeline stay out of the group average
+    exclS = [L.sessions([L.sessions.excluded]).sessionNum];
+    inclS = setdiff(L.sessionNums, exclS);
+    if isempty(inclS)
+        skipped{end+1} = sprintf('%s: all sessions excluded by the pupil session rule', subjectID); %#ok<AGROW>
+        fprintf('SKIP %s - all sessions excluded by the pupil session rule\n', subjectID);
+        continue;
+    end
+
+    % MAIN, successful, single-sound trials (the timeline's analysisTrial column; recomputed for older files)
     phaseMask = true(height(trialsAll), 1);
-    if ismember('phase', trialsAll.Properties.VariableNames)
+    if ismember('phase', vn)
         phaseMask = strcmpi(cellstr(string(trialsAll.phase)), 'MAIN');
     end
-    succMask = phaseMask;
-    if ismember('success',       trialsAll.Properties.VariableNames), succMask = succMask & logical(trialsAll.success);    end
-    if ismember('soundPlayed',   trialsAll.Properties.VariableNames), succMask = succMask & logical(trialsAll.soundPlayed); end
-    if ismember('nSoundsPlayed', trialsAll.Properties.VariableNames), succMask = succMask & (double(trialsAll.nSoundsPlayed) <= 1); end
+    if ismember('analysisTrial', vn)
+        succMask = logical(trialsAll.analysisTrial);
+    else
+        succMask = phaseMask;
+        if ismember('success',       vn), succMask = succMask & logical(trialsAll.success);    end
+        if ismember('soundPlayed',   vn), succMask = succMask & logical(trialsAll.soundPlayed); end
+        if ismember('nSoundsPlayed', vn), succMask = succMask & (double(trialsAll.nSoundsPlayed) <= 1); end
+    end
+    succMask = succMask & ismember(double(trialsAll.sessionNum), inclS);
 
     % Next cue after each trial (all MAIN rows, failed attempts included)
     cueTbl = trialsAll(phaseMask & isfinite(double(trialsAll.cueOnset)), :);
@@ -97,8 +124,8 @@ for s = 1:numel(allSubjects)
 
     trials    = trialsAll(succMask, :);
     if isempty(trials)
-        skipped{end+1} = sprintf('%s: no successful MAIN trials', subjectID); %#ok<AGROW>
-        fprintf('SKIP %s - no successful MAIN trials\n', subjectID);
+        skipped{end+1} = sprintf('%s: no successful MAIN trials in the included sessions', subjectID); %#ok<AGROW>
+        fprintf('SKIP %s - no successful MAIN trials in the included sessions\n', subjectID);
         continue;
     end
     effortStr = upper(string(trials.effortType));
@@ -140,7 +167,6 @@ for s = 1:numel(allSubjects)
 
     % Cue window from the task prefs (same for all subjects; taken from the first one loaded)
     if isempty(cue_axis_ms)
-        CUE_DISPLAY_SEC = 1.0;
         if isfield(data, 'prefs') && isfield(data.prefs, 'effortCueDisplaySec'), CUE_DISPLAY_SEC = data.prefs.effortCueDisplaySec; end
         cue_axis_ms  = -PRE_EVENT_TIME*1000 : 1 : CUE_DISPLAY_SEC*1000;
         cue_axis_sec = cue_axis_ms / 1000;
@@ -150,35 +176,54 @@ for s = 1:numel(allSubjects)
     high_t = trials(effortStr == "HIGH_EFFORT", :);
     low_t  = trials(effortStr == "LOW_EFFORT",  :);
 
-    % Figures 1 + 2: threshold- and squeeze-aligned pupil, squeeze-aligned effort
-    all_high_thr = [all_high_thr; local_subject_mean(local_align_simple(high_t, 'thresholdOnset', pupil_time, pupil_diam, threshold_axis_sec, PRE_EVENT_TIME, post_thr, BASELINE_CORRECT, BASELINE_WINDOW_SEC), numel(threshold_axis_ms))]; %#ok<AGROW>
-    all_low_thr  = [all_low_thr;  local_subject_mean(local_align_simple(low_t,  'thresholdOnset', pupil_time, pupil_diam, threshold_axis_sec, PRE_EVENT_TIME, post_thr, BASELINE_CORRECT, BASELINE_WINDOW_SEC), numel(threshold_axis_ms))]; %#ok<AGROW>
-    all_high_sq  = [all_high_sq;  local_subject_mean(local_align_simple(high_t, 'squeezeEst',     pupil_time, pupil_diam, squeeze_axis_sec,   PRE_EVENT_TIME, post_sq,  BASELINE_CORRECT, BASELINE_WINDOW_SEC), numel(squeeze_axis_ms))]; %#ok<AGROW>
-    all_low_sq   = [all_low_sq;   local_subject_mean(local_align_simple(low_t,  'squeezeEst',     pupil_time, pupil_diam, squeeze_axis_sec,   PRE_EVENT_TIME, post_sq,  BASELINE_CORRECT, BASELINE_WINDOW_SEC), numel(squeeze_axis_ms))]; %#ok<AGROW>
+    % Pupil trial rule per window: keep the trials whose baseline + aligned window has no tracking
+    % loss and at most maxFrac interpolated samples (same test as analyze_pupil_handgrip)
+    qc = @(t_sub, col, pre, post) t_sub(local_qc_mask(t_sub, col, pupil_time, pupil_lost, pupil_interp, maxFrac, ...
+                                                      pre, post, BASELINE_CORRECT, BASELINE_WINDOW_SEC), :);
+    high_thr = qc(high_t, 'thresholdOnset', PRE_EVENT_TIME, post_thr);
+    low_thr  = qc(low_t,  'thresholdOnset', PRE_EVENT_TIME, post_thr);
+    high_sq  = qc(high_t, 'squeezeEst',     PRE_EVENT_TIME, post_sq);
+    low_sq   = qc(low_t,  'squeezeEst',     PRE_EVENT_TIME, post_sq);
+    high_cue = qc(high_t, 'cueOnset',       PRE_EVENT_TIME, CUE_DISPLAY_SEC);
+    low_cue  = qc(low_t,  'cueOnset',       PRE_EVENT_TIME, CUE_DISPLAY_SEC);
+    high_snd = qc(high_t, 'soundOnset',     PRE_SOUND_SEC,  POST_SOUND_SEC);
+    low_snd  = qc(low_t,  'soundOnset',     PRE_SOUND_SEC,  POST_SOUND_SEC);
+    high_rsp = qc(high_t, 'localizationClickTime', PRE_RESP_SEC, POST_RESP_SEC);
+    low_rsp  = qc(low_t,  'localizationClickTime', PRE_RESP_SEC, POST_RESP_SEC);
+    high_prd = qc(local_prediction_rows(high_t), 'predictionClickTime', PRE_RESP_SEC, POST_RESP_SEC);
+    low_prd  = qc(local_prediction_rows(low_t),  'predictionClickTime', PRE_RESP_SEC, POST_RESP_SEC);
+
+    % Figures 1 + 2: threshold- and squeeze-aligned pupil, squeeze-aligned effort (same trials as the squeeze pupil)
+    all_high_thr = [all_high_thr; local_subject_mean(local_align_simple(high_thr, 'thresholdOnset', pupil_time, pupil_diam, threshold_axis_sec, PRE_EVENT_TIME, post_thr, BASELINE_CORRECT, BASELINE_WINDOW_SEC), numel(threshold_axis_ms))]; %#ok<AGROW>
+    all_low_thr  = [all_low_thr;  local_subject_mean(local_align_simple(low_thr,  'thresholdOnset', pupil_time, pupil_diam, threshold_axis_sec, PRE_EVENT_TIME, post_thr, BASELINE_CORRECT, BASELINE_WINDOW_SEC), numel(threshold_axis_ms))]; %#ok<AGROW>
+    all_high_sq  = [all_high_sq;  local_subject_mean(local_align_simple(high_sq,  'squeezeEst',     pupil_time, pupil_diam, squeeze_axis_sec,   PRE_EVENT_TIME, post_sq,  BASELINE_CORRECT, BASELINE_WINDOW_SEC), numel(squeeze_axis_ms))]; %#ok<AGROW>
+    all_low_sq   = [all_low_sq;   local_subject_mean(local_align_simple(low_sq,   'squeezeEst',     pupil_time, pupil_diam, squeeze_axis_sec,   PRE_EVENT_TIME, post_sq,  BASELINE_CORRECT, BASELINE_WINDOW_SEC), numel(squeeze_axis_ms))]; %#ok<AGROW>
     if has_eff
-        all_high_eff = [all_high_eff; local_subject_mean(local_align_effort(high_t.squeezeEst, eff_time, eff_volt, squeeze_axis_sec, PRE_EVENT_TIME, post_sq), numel(squeeze_axis_ms))]; %#ok<AGROW>
-        all_low_eff  = [all_low_eff;  local_subject_mean(local_align_effort(low_t.squeezeEst,  eff_time, eff_volt, squeeze_axis_sec, PRE_EVENT_TIME, post_sq), numel(squeeze_axis_ms))]; %#ok<AGROW>
+        all_high_eff = [all_high_eff; local_subject_mean(local_align_effort(high_sq.squeezeEst, eff_time, eff_volt, squeeze_axis_sec, PRE_EVENT_TIME, post_sq), numel(squeeze_axis_ms))]; %#ok<AGROW>
+        all_low_eff  = [all_low_eff;  local_subject_mean(local_align_effort(low_sq.squeezeEst,  eff_time, eff_volt, squeeze_axis_sec, PRE_EVENT_TIME, post_sq), numel(squeeze_axis_ms))]; %#ok<AGROW>
     end
 
     % Figure 3: cue-aligned (accidental grips excluded)
     has_grip = ~isempty(L.gripTime);   % whole-run grip trace (effortLog + continuousEffort), eff units
-    all_high_cue = [all_high_cue; local_subject_mean(local_align_cue(high_t, pupil_time, pupil_diam, cue_axis_sec, CUE_DISPLAY_SEC, PRE_EVENT_TIME, grip_thr_accid, has_grip, L.gripTime, L.gripV, BASELINE_CORRECT, BASELINE_WINDOW_SEC), numel(cue_axis_ms))]; %#ok<AGROW>
-    all_low_cue  = [all_low_cue;  local_subject_mean(local_align_cue(low_t,  pupil_time, pupil_diam, cue_axis_sec, CUE_DISPLAY_SEC, PRE_EVENT_TIME, grip_thr_accid, has_grip, L.gripTime, L.gripV, BASELINE_CORRECT, BASELINE_WINDOW_SEC), numel(cue_axis_ms))]; %#ok<AGROW>
+    all_high_cue = [all_high_cue; local_subject_mean(local_align_cue(high_cue, pupil_time, pupil_diam, cue_axis_sec, CUE_DISPLAY_SEC, PRE_EVENT_TIME, grip_thr_accid, has_grip, L.gripTime, L.gripV, BASELINE_CORRECT, BASELINE_WINDOW_SEC), numel(cue_axis_ms))]; %#ok<AGROW>
+    all_low_cue  = [all_low_cue;  local_subject_mean(local_align_cue(low_cue,  pupil_time, pupil_diam, cue_axis_sec, CUE_DISPLAY_SEC, PRE_EVENT_TIME, grip_thr_accid, has_grip, L.gripTime, L.gripV, BASELINE_CORRECT, BASELINE_WINDOW_SEC), numel(cue_axis_ms))]; %#ok<AGROW>
 
     % Figure 4: sound-aligned
-    all_high_snd = [all_high_snd; local_subject_mean(local_align_simple(high_t, 'soundOnset', pupil_time, pupil_diam, sound_axis_sec, PRE_SOUND_SEC, POST_SOUND_SEC, BASELINE_CORRECT, BASELINE_WINDOW_SEC), numel(sound_axis_ms))]; %#ok<AGROW>
-    all_low_snd  = [all_low_snd;  local_subject_mean(local_align_simple(low_t,  'soundOnset', pupil_time, pupil_diam, sound_axis_sec, PRE_SOUND_SEC, POST_SOUND_SEC, BASELINE_CORRECT, BASELINE_WINDOW_SEC), numel(sound_axis_ms))]; %#ok<AGROW>
+    all_high_snd = [all_high_snd; local_subject_mean(local_align_simple(high_snd, 'soundOnset', pupil_time, pupil_diam, sound_axis_sec, PRE_SOUND_SEC, POST_SOUND_SEC, BASELINE_CORRECT, BASELINE_WINDOW_SEC), numel(sound_axis_ms))]; %#ok<AGROW>
+    all_low_snd  = [all_low_snd;  local_subject_mean(local_align_simple(low_snd,  'soundOnset', pupil_time, pupil_diam, sound_axis_sec, PRE_SOUND_SEC, POST_SOUND_SEC, BASELINE_CORRECT, BASELINE_WINDOW_SEC), numel(sound_axis_ms))]; %#ok<AGROW>
 
     % Figure 5: localization click-aligned
-    all_high_rsp = [all_high_rsp; local_subject_mean(local_align_simple(high_t, 'localizationClickTime', pupil_time, pupil_diam, resp_axis_sec, PRE_RESP_SEC, POST_RESP_SEC, BASELINE_CORRECT, BASELINE_WINDOW_SEC), numel(resp_axis_ms))]; %#ok<AGROW>
-    all_low_rsp  = [all_low_rsp;  local_subject_mean(local_align_simple(low_t,  'localizationClickTime', pupil_time, pupil_diam, resp_axis_sec, PRE_RESP_SEC, POST_RESP_SEC, BASELINE_CORRECT, BASELINE_WINDOW_SEC), numel(resp_axis_ms))]; %#ok<AGROW>
+    all_high_rsp = [all_high_rsp; local_subject_mean(local_align_simple(high_rsp, 'localizationClickTime', pupil_time, pupil_diam, resp_axis_sec, PRE_RESP_SEC, POST_RESP_SEC, BASELINE_CORRECT, BASELINE_WINDOW_SEC), numel(resp_axis_ms))]; %#ok<AGROW>
+    all_low_rsp  = [all_low_rsp;  local_subject_mean(local_align_simple(low_rsp,  'localizationClickTime', pupil_time, pupil_diam, resp_axis_sec, PRE_RESP_SEC, POST_RESP_SEC, BASELINE_CORRECT, BASELINE_WINDOW_SEC), numel(resp_axis_ms))]; %#ok<AGROW>
 
     % Figure 6: prediction click-aligned (only trials where a prediction was made)
-    all_high_prd = [all_high_prd; local_subject_mean(local_align_simple(local_prediction_rows(high_t), 'predictionClickTime', pupil_time, pupil_diam, resp_axis_sec, PRE_RESP_SEC, POST_RESP_SEC, BASELINE_CORRECT, BASELINE_WINDOW_SEC), numel(resp_axis_ms))]; %#ok<AGROW>
-    all_low_prd  = [all_low_prd;  local_subject_mean(local_align_simple(local_prediction_rows(low_t),  'predictionClickTime', pupil_time, pupil_diam, resp_axis_sec, PRE_RESP_SEC, POST_RESP_SEC, BASELINE_CORRECT, BASELINE_WINDOW_SEC), numel(resp_axis_ms))]; %#ok<AGROW>
+    all_high_prd = [all_high_prd; local_subject_mean(local_align_simple(high_prd, 'predictionClickTime', pupil_time, pupil_diam, resp_axis_sec, PRE_RESP_SEC, POST_RESP_SEC, BASELINE_CORRECT, BASELINE_WINDOW_SEC), numel(resp_axis_ms))]; %#ok<AGROW>
+    all_low_prd  = [all_low_prd;  local_subject_mean(local_align_simple(low_prd,  'predictionClickTime', pupil_time, pupil_diam, resp_axis_sec, PRE_RESP_SEC, POST_RESP_SEC, BASELINE_CORRECT, BASELINE_WINDOW_SEC), numel(resp_axis_ms))]; %#ok<AGROW>
 
     loadedIDs{end+1} = subjectID; %#ok<AGROW>
-    fprintf('%s: %d HIGH / %d LOW trials (%s)\n', subjectID, height(high_t), height(low_t), SESSION_MODE);
+    fprintf('%s: sessions %s | trials in the threshold window: HIGH %d/%d  LOW %d/%d | sound window: HIGH %d/%d  LOW %d/%d\n', ...
+        subjectID, mat2str(inclS), height(high_thr), height(high_t), height(low_thr), height(low_t), ...
+        height(high_snd), height(high_t), height(low_snd), height(low_t));
 end
 
 nLoaded = numel(loadedIDs);
@@ -251,6 +296,26 @@ end
 
 
 %% ========================================================================
+function keep = local_qc_mask(t_sub, col, p_time, p_lost, p_interp, maxFrac, pre, post, do_bl, bl_win)
+% Pupil trial rule (as in analyze_pupil_handgrip): a trial is kept when the union of its baseline
+% window and its aligned window [t0 - pre, t0 + post] has samples, no tracking-loss sample and at
+% most maxFrac blink-interpolated samples.
+keep = false(height(t_sub), 1);
+if ~ismember(col, t_sub.Properties.VariableNames), return; end
+for i = 1:height(t_sub)
+    t0 = double(t_sub.(col)(i));
+    if ~isfinite(t0), continue; end
+    wins = [t0 - pre, t0 + post];
+    t_cue = double(t_sub.cueOnset(i));
+    if do_bl && isfinite(t_cue), wins = [t_cue + bl_win(1), t_cue + bl_win(2); wins]; end
+    m = false(size(p_time));
+    for w = 1:size(wins, 1)
+        m = m | (p_time >= wins(w, 1) & p_time <= wins(w, 2));
+    end
+    keep(i) = any(m) && ~any(p_lost(m)) && mean(p_interp(m)) <= maxFrac;
+end
+end
+
 function bl_mean = local_baseline(t_cue, p_time, p_diam, do_bl, bl_win)
 bl_mean = NaN;
 if ~do_bl || ~isfinite(t_cue), return; end

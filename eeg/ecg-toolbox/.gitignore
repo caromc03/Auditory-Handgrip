@@ -1,0 +1,21 @@
+# ---------------------------------------------------------------
+# ECG Toolbox — .gitignore
+# ---------------------------------------------------------------
+
+# Raw data (large binary files — keep locally, not in repo)
+data/raw/
+
+# Generated results (outputs, not source)
+data/results/
+
+# MATLAB auto-generated files
+*.asv
+*.mex*
+*.slx.r*
+slprj/
+
+# macOS metadata
+.DS_Store
+
+# VS Code local settings
+.vscode/

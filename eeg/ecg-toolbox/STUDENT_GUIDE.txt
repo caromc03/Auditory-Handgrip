@@ -1,0 +1,267 @@
+ECG Toolbox — Student Guide
+============================
+
+This guide explains how to use the ECG pipeline output for your EEG / cardiac
+analysis. It assumes you have already run the pipeline (see readme.txt Step 2)
+and have a results struct in your workspace.
+
+The pipeline produces sample-level and beat-level output vectors. This guide
+walks through the three most common use cases:
+
+  A. Using only valid heartbeats as events in your EEG analysis
+  B. Determining whether a stimulus fell in systole or diastole
+  C. Splitting your analysis by heart rate band (slow / medium / fast)
+
+
+================================================================
+WHAT THE PIPELINE COMPUTES — QUICK OVERVIEW
+================================================================
+
+The pipeline works in four stages:
+
+  1. R-PEAK DETECTION
+     Locates each heartbeat (ventricular depolarisation) in the ECG.
+     Uses a high-pass filter (5 Hz) + derivative + squaring to suppress
+     T-waves, followed by a sparse local-maximum detector and a
+     T-wave elimination pass. Output: idxRPeak (sample indices).
+
+  2. T-PEAK AND T-END DETECTION
+     For each R-peak, finds the T-wave apex (idxTPeak) and three
+     estimates of T-end (idxTEnd, idxTEndTangent, idxTEndWavelet).
+     T-end marks the electrophysiological end of ventricular systole.
+
+  3. BEAT QUALITY AND HR TAGGING
+     Flags ectopic beats (abnormal RR or RT timing). Tags every beat
+     as slow / medium / fast based on the local smoothed heart rate.
+
+  4. CARDIAC PHASE
+     Labels every ECG sample as systole (R to T-end) or diastole
+     (T-end to next R). Provides a continuous phase signal 0-1.
+
+Full methodology and paper references: ANALYSIS_PIPELINE.md
+
+
+================================================================
+A. VALID HEARTBEATS FOR EEG ANALYSIS
+================================================================
+
+BACKGROUND
+Not every detected heartbeat should be used as an EEG epoch event.
+Ectopic beats (premature ventricular contractions, compensatory pauses)
+have abnormal timing and would contaminate the averaged heartbeat-evoked
+potential (HEP). The pipeline flags these automatically.
+
+A beat is flagged as ectopic if EITHER:
+  - Its RR interval deviates by more than 200 ms from the median, OR
+  - Its RT interval (R to T-peak) deviates by more than 50 ms from the
+    median.
+
+KEY VECTORS (length M = number of detected beats):
+
+  results.isValidBeat      logical — true = safe to use
+  results.isEctopicBeat    logical — true = exclude from analysis
+  results.idxRPeak         sample index of each R-peak
+  results.myTime           ECG time axis in seconds (1 x N_samples)
+
+GET VALID R-PEAK TIMES:
+
+  rTimes      = results.myTime(results.idxRPeak);   % all beats, seconds
+  rTimesValid = rTimes(results.isValidBeat);         % valid beats only
+
+USE IN EEG EPOCHING:
+Use rTimesValid as your heartbeat event times. Feed them into FieldTrip
+or EEGLAB in place of a trigger channel:
+
+  % FieldTrip — build trl from valid R-peak times
+  pre  = 0.2;   % seconds before R-peak
+  post = 0.6;   % seconds after  R-peak
+  trl  = round([rTimesValid - pre; rTimesValid + post; ...
+                repmat(-pre, 1, numel(rTimesValid))]' * results.samplingrate);
+
+  % EEGLAB — add as events and epoch
+  % (add rTimesValid as events of type 'R', then epoch -200 to 600 ms)
+
+ALSO SAVE VALID RR AND RT INTERVALS:
+
+  diffRR_valid = results.diffRR(results.isValidBeat);   % NaN already set
+  diffRT_valid = results.diffRT(results.isValidBeat);   % for invalid beats
+
+
+================================================================
+B. SYSTOLE vs DIASTOLE FOR EACH STIMULUS
+================================================================
+
+BACKGROUND
+Systole = the period from the R-peak to the end of the T-wave. During
+this time the ventricles contract and eject blood; baroreceptor firing
+is high, which modulates cortical excitability and autonomic tone.
+
+Diastole = from T-end to the next R-peak. The heart fills with blood;
+baroreceptor input is lower.
+
+Presenting stimuli in systole vs diastole modulates cardiac-cycle-related
+neural processing. The pipeline provides two ways to classify each stimulus.
+
+KEY VECTORS:
+
+  results.isSystole    logical, 1 x N_samples — true = systole
+  results.phase        0-1 per sample (0 = R-peak, 1 = just before next R)
+  results.myTime       time axis in seconds
+
+METHOD A — direct sample lookup (recommended for single-trial analysis)
+
+  stimTimes_s = myEEGTrialOnsets;       % your stimulus times in seconds
+
+  % Map each stimulus time to the nearest ECG sample
+  stimSamples = round(interp1(results.myTime, ...
+                              1:numel(results.myTime), ...
+                              stimTimes_s, 'linear'));
+  stimInSystole = results.isSystole(stimSamples);   % logical, 1 per stim
+
+  % Summary
+  fprintf('%d / %d stimuli in systole  (%.0f%%)\n', ...
+      sum(stimInSystole), numel(stimInSystole), ...
+      100 * mean(stimInSystole));
+
+METHOD B — phase-based (gives a continuous 0-1 value per stimulus)
+
+  stimPhases = interp1(results.myTime, results.phase, stimTimes_s);
+  % stimPhases = 0 means stimulus landed exactly on an R-peak
+  % stimPhases = 0.35 means stimulus landed at 35% of the cardiac cycle
+
+  medSystoleFrac = median(results.cycleSystoleFrac, 'omitnan');
+  % cycleSystoleFrac is typically 0.35-0.45 (35-45% of the cycle)
+  stimInSystole  = stimPhases < medSystoleFrac;
+
+WHICH SYSTOLE BOUNDARY IS USED?
+
+  Default: 'rToTEnd' — true end of T-wave (Trapezium method, Vazquez 2011).
+  This is the most physiologically complete definition of systole.
+
+  Alternative: 'rToTPeak' — ends at the T-wave peak (more conservative;
+  use this if you want a tighter definition of "peak baroreceptor activity").
+
+  To change before running the pipeline:
+      opts = struct('showPlots', true, 'systoleDefinition', 'rToTPeak');
+      results = runEcgAnalysis(data, opts);
+
+ALSO EXCLUDE STIMULI AFTER ECTOPIC BEATS:
+
+  % Find the R-peak preceding each stimulus
+  rTimes = results.myTime(results.idxRPeak);
+  precedingBeat = arrayfun(@(s) find(rTimes <= s, 1, 'last'), stimTimes_s);
+
+  % Keep only stimuli; (a) with a valid preceding beat, and (b) in data range
+  validStim = ~isnan(precedingBeat) & ...
+              results.isValidBeat(precedingBeat)';
+
+  stimInSystole(~validStim) = NaN;   % mark invalid stimuli
+
+
+================================================================
+C. HEART RATE BAND ANALYSIS (SLOW / MEDIUM / FAST)
+================================================================
+
+BACKGROUND
+The toolbox smooths the instantaneous heart rate (60000/RR ms) with a
+30-second median window and divides beats into three bands. You can use
+this to ask whether neural or physiological effects differ depending on
+the overall HR context at the time of the stimulus.
+
+Two classification methods are available:
+
+  TERTILE (recommended for most analyses)
+  Within-subject balanced thirds. The slowest third of a participant's
+  own HR distribution = Band 1 (slow). This means different participants
+  may have numerically different bpm in each band, but the trial count
+  per band is approximately equal. Use for within-subject stats and for
+  keeping power balanced across conditions.
+
+  ABSOLUTE (for pooling across participants)
+  Fixed bpm thresholds:  Band 1 = < 60 bpm  (bradycardic / resting)
+                         Band 2 = 60–80 bpm  (normal resting)
+                         Band 3 = > 80 bpm   (elevated)
+  Use when you need to compare across participants on a common scale.
+
+KEY VECTORS (length M = number of R-peaks, same index as idxRPeak):
+
+  results.beatTagTertile    1 / 2 / 3 or NaN
+  results.beatTagAbsolute   1 / 2 / 3 or NaN
+
+  NaN appears for: ectopic beats, the first beat (no preceding RR),
+  and any beat where the smoothed HR could not be computed.
+
+GET THE HR BAND FOR EACH STIMULUS:
+
+  rTimes      = results.myTime(results.idxRPeak);
+  stimTimes_s = myEEGTrialOnsets;      % stimulus times in seconds
+
+  % For each stimulus, find the immediately preceding R-peak
+  precedingBeat = arrayfun(@(s) find(rTimes <= s, 1, 'last'), stimTimes_s);
+
+  stimHRband  = results.beatTagTertile(precedingBeat);   % 1/2/3/NaN
+  stimHRbandA = results.beatTagAbsolute(precedingBeat);  % absolute version
+
+  % Valid stimuli only (preceding beat exists and is not ectopic)
+  validStim = ~isnan(stimHRband) & ...
+              results.isValidBeat(precedingBeat)';
+
+  fprintf('Valid stimuli: %d\n', sum(validStim));
+  fprintf('  Slow   band: %d\n', sum(stimHRband == 1 & validStim));
+  fprintf('  Medium band: %d\n', sum(stimHRband == 2 & validStim));
+  fprintf('  Fast   band: %d\n', sum(stimHRband == 3 & validStim));
+
+COMBINE HR BAND WITH SYSTOLE/DIASTOLE:
+
+  % Example: stimuli in systole during fast HR
+  inSystole  = stimInSystole == 1;
+  isFastHR   = stimHRband == 3;
+  sysFast    = inSystole & isFastHR & validStim;
+
+  % Example: build condition label per trial
+  condLabel = nan(size(stimTimes_s));
+  condLabel(validStim & stimHRband==1 & ~inSystole) = 1; % slow-diastole
+  condLabel(validStim & stimHRband==1 &  inSystole) = 2; % slow-systole
+  condLabel(validStim & stimHRband==3 & ~inSystole) = 3; % fast-diastole
+  condLabel(validStim & stimHRband==3 &  inSystole) = 4; % fast-systole
+
+
+================================================================
+QUICK REFERENCE — OUTPUT FIELDS
+================================================================
+
+Beat-level (length M):
+  idxRPeak          sample index of each R-peak
+  idxTPeak          sample index of each T-peak  (NaN if not found)
+  diffRR            RR interval in seconds  (NaN = invalid or first beat)
+  diffRT            RT interval in seconds  (NaN = invalid beat)
+  isEctopicBeat     logical — exclude from analysis
+  isValidBeat       logical — safe to use  (= ~isEctopicBeat)
+  beatTagTertile    HR band, within-subject thirds  (1/2/3 or NaN)
+  beatTagAbsolute   HR band, fixed bpm thresholds   (1/2/3 or NaN)
+
+Sample-level (length N = ECG samples):
+  myTime            time axis in seconds
+  isSystole         logical — this sample is within systole
+  phase             cardiac phase 0-1  (0 = R-peak, resets each beat)
+
+Cycle-level (length M-1):
+  cycleSystole_s    systole duration per cycle (s)
+  cycleDiastole_s   diastole duration per cycle (s)
+  cycleSystoleFrac  systole/RR ratio per cycle  (typically 0.35-0.45)
+
+
+================================================================
+FURTHER READING
+================================================================
+
+Full pipeline details and paper references:
+  ANALYSIS_PIPELINE.md  (same folder as this file)
+
+Key papers:
+  Pan & Tompkins (1985) — R-peak detection algorithm
+    IEEE Trans Biomed Eng 32(3):230-236
+  Vazquez-Seisdedos et al. (2011) — T-end (Trapezium method)
+    BioMed Eng OnLine 10:77
+  Bazett (1920) — QTc and cardiac timing
+    Heart 7:353-370
