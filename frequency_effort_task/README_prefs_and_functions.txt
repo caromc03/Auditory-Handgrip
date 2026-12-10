@@ -40,9 +40,10 @@ training / practice blocks (prefs.training) -- sessionNum 0 only
   doFeedback / nFeedbackTrialsPerSubblock   true / = nSoundTrials   every practice trial shows feedback
 
 main session (prefs.main) -- sessionNum 1 and 2
-  nSoundTrialsPerSubblock 65         trials per subblock (2 subblocks per session); master_script.m
-                                     currently overrides this to 10 for bench-testing -- remember to
-                                     remove that override before a real session
+  nSoundTrialsPerSubblock 55         trials per subblock (2 subblocks per session); matches trialsPerSubblock
+                                     in docs/index.html (the online version). master_script.m currently
+                                     overrides this to 10 for bench-testing -- remember to remove that
+                                     override before a real session
   nFeedbackTrialsPerSubblock 5       random feedback trials per main subblock
   effortMixPct           0.70        fraction of trials at the subblock's dominant effort level
   maxConsecutiveSameEffort 10        cap on consecutive same-effort trials

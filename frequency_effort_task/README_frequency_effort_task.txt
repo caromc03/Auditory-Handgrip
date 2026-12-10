@@ -11,13 +11,13 @@ BEFORE THE FIRST RUN
   2. Create the folder  Images  inside it and copy low.png and high.png there (the only pictures used).
   3. Nothing else: no HRTF calibration, no sound files, no playCalibratedHRTF.
   4. master_script as before: sessionNum 0 = training (handgrip calibration, intro, 2 practice blocks of 15
-     (30 total), then the explainer), 1 and 2 = main sessions (reminder, 2 subblocks of 65). TAB aborts and saves.
+     (30 total), then the explainer), 1 and 2 = main sessions (reminder, 2 subblocks of 55). TAB aborts and saves.
   5. test_pitch_screens still works on its own (full screen; 'windowed', true for a window).
 
 NEW / REPLACED FILES
   auditoryTaskprefs.m            pitch, keyboard, feedback, generator and explainer settings; angle / HRTF / bee settings gone
   auditory_paths.m               no HRTF or sound paths; Images = low.png, high.png; data files keep the _grip_ names
-  master_script.m                65 trials x 2 per session, 5 feedback trials; no HRTF step
+  master_script.m                55 trials x 2 per session, 5 feedback trials; no HRTF step
   run_auditoryTask.m             keyboard trial loop (see TRIAL TABLE below); the scale plays before every subblock;
                                  practice block 2 ends with 5 trials that also predict (one notice before them)
   helper_functions/

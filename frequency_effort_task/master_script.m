@@ -9,7 +9,6 @@
 % No sound files and no HRTF calibration: every note is synthesized at start-up (mergedTask_buildToneBank).
 
 
-
 whichComp  = 1;         % 1 = Mac test, 2 = lab Windows computer
 
 if whichComp == 2
@@ -20,7 +19,7 @@ end
 
 %% 1. Edit subjectID and sessionNum before each run 
 subjectID  = 'sub002';  % e.g. 'sub001'
-sessionNum = 2;         % 0 = training, 1 = first main session, 2 = second main session
+sessionNum = 0;         % 0 = training, 1 = first main session, 2 = second main session
 
 % Set paths and prefs for this subject & run 
 paths = auditory_paths(whichComp, subjectID, sessionNum);

@@ -2,6 +2,9 @@ function simulation_auditoryTask(prefs, paths)
 % simulation_auditoryTask  Pre-task explainer for the two passage styles (Changepoint and Oddball),
 % drawn on the task's own keyboard with the task's own notes. Run once, right after the practice
 % blocks of the training run (master_script), in its own window.
+% Each style: its text page, its animation (sim_changepoint / sim_oddball), then "This is what it sounds
+% like." with the fixed demonstration melody of that style (sim_soundsLike; prefs.sim.melodyAfter = false
+% leaves the melody out).
 
 if nargin < 1 || isempty(prefs)
     error('simulation_auditoryTask:prefs', 'Pass the prefs struct built by auditoryTaskprefs.');
@@ -53,10 +56,12 @@ try
                 ttl = sprintf('Style %d: %s', k, sim.txt.cpDesc);
                 sim_textScreen(window, prefs, sim, ttl, sim.txt.cpBody, [], abortKey, sim.txt.cpSub);
                 sim_changepoint(window, prefs, layout, sim, abortKey, devices);
+                sim_soundsLike(window, devices, prefs, layout, sim, 'CHANGEPOINT', abortKey);   % "This is what it sounds like." + the fixed melody
             case 'ODDBALL'
                 ttl = sprintf('Style %d: %s', k, sim.txt.obDesc);
                 sim_textScreen(window, prefs, sim, ttl, sim.txt.obBody, [], abortKey, sim.txt.obSub);
                 sim_oddball(window, prefs, layout, sim, abortKey, devices);
+                sim_soundsLike(window, devices, prefs, layout, sim, 'ODDBALL', abortKey);
             otherwise
                 warning('simulation_auditoryTask:order', 'Unknown block type "%s" in mainBlockOrder; skipping.', order{k});
         end

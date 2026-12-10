@@ -71,6 +71,7 @@
     <p><button type="button" class="main" id="startBtn">Start (goes full screen)</button></p>
     <p class="warn" id="startMsg"></p>
     <p class="small">During the task, the TAB key lets you stop early and save what you have done. If the screen says "Paused", click once to continue.</p>
+    <p class="small" id="versionLabel"></p>
     <p class="small" id="backupMsg" hidden>Results from an earlier run on this computer were not saved to a file:
       <button type="button" id="backupBtn">Save them now</button></p>
   </div>
@@ -98,7 +99,7 @@ const PT = (function () {
   // SETTINGS
   // ---------------------------------------------------------------------------------------------------
   const SETTINGS = {
-    version: 'frequency_effort_task web 2026-12-10',
+    version: 'frequency_effort_task web 2026-12-10c',   // shown in small print at the bottom of the start page
 
     // ---- how much of the task ----
     practiceBlocks: 2,              // practice blocks (notes spread over the whole keyboard, feedback on every note)
@@ -158,7 +159,26 @@ const PT = (function () {
                                     // starts wherever it was left (next to CONFIRM).
 
     // ---- the two demonstration tunes (sim_playMelody) ----
-    melody: { beatSec: 0.30, sustainFrac: 0.92, decaySec: 0.35, labelHoldSec: 1.2, leadInSec: 0.30, preSec: 1.0, postSec: 0.8 },
+    melody: { beatSec: 0.30, sustainFrac: 0.92, decaySec: 0.35, labelHoldSec: 1.2, leadInSec: 0.30,
+              preSec: 2.5, postSec: 1.5,           // "This is what it sounds like." is up this long before the first note / after the last
+              reminderPreSec: 2.0 },
+
+    // ---- the explainer animations (sim_defaults.m with the prefs.sim values of auditoryTaskprefs.m; semitones) ----
+    anim: {
+      sigma: 2,                                    // spread of the bell curve (the task's noise SD)
+      cpMu1: 8, cpMu2: 16,                         // changepoint: passage center before / after the shift
+      cpNoteOff1: [-2, -0.5, 1, 2, -1],            // notes = cpMu1 + these
+      cpNoteOff2: [1.5, -1, 2, -2, 0.5],           // notes = cpMu2 + these
+      obStart: 12, obSteps: [2, 1.5, -3, -1, 2.5], // oddball: where the wandering starts, and its steps
+      obOddball: 3,                                // the stray note
+      obReversionSteps: [-1.5, 1, -0.5],           // steps after the stray
+      holdSec: 1.2, stepPauseSec: 0.85, phasePauseSec: 4.0,
+      curveSec: 80 / 60, arrowSec: 45 / 60,        // the lab draws these over 80 and 45 screen frames
+      leadSec: 0.08,
+      dotSize: 16, pointerWidth: 34, pointerHeight: 20, curveThickness: 4, arrowThickness: 4, arrowHead: 18,
+      narrSize: 30, wrapChars: 60,
+      curveColor: [143, 129, 29], arrowColor: [128, 128, 128], dotColor: [128, 128, 128], pointerColor: [128, 128, 128]
+    },
 
     // ---- colors (the lab's values) ----
     colors: {
@@ -173,6 +193,7 @@ const PT = (function () {
       refScreen: [1920, 1080], sideMargin: 70, keyHeight: 180, keyGapPx: 2, yCenterFrac: 0.55, outlinePx: 2, hoverPx: 5,
       pointerSize: 14, labelTextSize: 40, labelPad: 44, textSize: 40, instructionY: 50,
       confirmWidth: 280, confirmHeight: 80, confirmOffsetY: 135, confirmTextSize: 36, startBelowKeysPx: 40,
+      pointerGap: 26, dotBandGap: 70, curveGap: 22, curveHeight: 120, arrowGap: 30,     // explainer animations
       fixationSize: 12, pageTextSize: 30, bannerTitleSize: 40, scoreTitleSize: 44, scoreTextSize: 34,
       simTitleSize: 46, simSubtitleSize: 30, simBodySize: 30, simPromptSize: 24, statusSize: 18, statusX: 35, statusBottom: 42
     }
@@ -180,7 +201,7 @@ const PT = (function () {
 
   // ---------------------------------------------------------------------------------------------------
   // TEXT: everything participants read. The lab wording is kept; the handgrip page and the bonus sentence
-  // are left out, and three short online-only lines are marked (online).
+  // are left out, and two short online-only lines are marked (online).
   // ---------------------------------------------------------------------------------------------------
   const TEXT = {
     lowLabel: 'LOW', highLabel: 'HIGH', confirm: 'CONFIRM',
@@ -231,7 +252,16 @@ const PT = (function () {
     obDesc: 'Wandering Passage with Stray Notes', obSub: '(Oddball)',
     obBody: 'Here your partner\'s notes wander gradually, a small step at a time. Once in a while your partner plays a ' +
       'single stray note far away -- a one-off slip. The music then goes back to the wandering notes, as if the stray had never happened.',
-    demoLead: 'Next you will hear a short example of this style.',                                                     // (online)
+    // narration during the animations (sim_defaults.m)
+    cpN1: 'The passage sits in one part of the keyboard...',
+    cpN2: 'Your partner\'s notes fall near its center.',
+    cpN3: 'They spread out in a bell shape around the center.',
+    cpN4: 'Every so often the whole passage shifts...',
+    cpN5: '...and now the notes come from around the new center.',
+    obN1: 'The notes wander step by step.',
+    obN3: 'Sometimes one note strays far away -- a one-off slip.',
+    obN4: 'BUT it was a one-off: the notes go back to wandering, as before.',
+    soundsLike: 'This is what it sounds like.',
     s7title: 'You\'re Ready',
     s7body: 'That\'s both styles. Remember, in one the passage occasionally shifts to a new place. In the other the notes ' +
       'wander slowly, and once in a while one note strays as a one-off slip. Before each session you will get a short ' +
@@ -562,8 +592,9 @@ const PT = (function () {
       });
       title = TEXT.cpDesc; eventLabel = TEXT.cpEventLabel;
     } else if (style === 'ODDBALL') {
-      semi = [12, 14, 16, 14, 11, 9, 19, 7, 9, 12, 11, 14, 16, 17, 5, 16, 14, 12, 9, 11, 7, 16, 9, 11, 12];
-      isEvent = semi.map((_, i) => [7, 15, 22].indexOf(i + 1) >= 0);
+      // wandering line in steps of 1-2 semitones; the three strays (21, 2, 23) are 14 semitones from where the line is
+      semi = [7, 9, 11, 9, 7, 5, 7, 21, 9, 11, 12, 14, 12, 14, 16, 17, 16, 2, 14, 12, 11, 9, 7, 9, 23, 11, 12];
+      isEvent = semi.map((_, i) => [8, 18, 25].indexOf(i + 1) >= 0);
       beats = semi.map((_, i) => (i === semi.length - 1 ? 2 : 1));
       title = TEXT.obDesc; eventLabel = TEXT.obEventLabel;
     } else {
@@ -653,6 +684,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
     lay.confirmRect = [Math.round(lay.keyboardCenterX - cw / 2), cy, Math.round(lay.keyboardCenterX + cw / 2), cy + ch];
     lay.confirmTextSize = Math.max(12, px(kb.confirmTextSize));
     lay.startY = yBottom + px(kb.startBelowKeysPx);
+    lay.pointerY = yTop - px(kb.pointerGap);               // tip of the passage pointer
+    lay.dotBandY = yTop - px(kb.dotBandGap);               // row of the lingering note dots
+    lay.curveBaseY = lay.dotBandY - px(kb.curveGap);       // baseline of the bell curve
+    lay.curveHeight = px(kb.curveHeight);
+    lay.arrowY = lay.curveBaseY - lay.curveHeight - px(kb.arrowGap);
     return lay;
   }
   function resize() {
@@ -752,6 +788,81 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
     const pitch = L.keyWidth + L.keyGap;
     const cand = Math.min(Math.max(Math.floor((x - L.leftEdge) / pitch) + 1, 1), L.nKeys);
     return inRect(x, y, L.keyRects[cand]) ? cand : NaN;
+  }
+
+  // ---- the explainer's pictures (sim_renderScene.m, sim_gaussianCurve.m, sim_stepArrow.m, sim_semiX.m) -----
+  const A = S.anim;
+  function semiX(semi) {                                   // horizontal position of a semitone on the keyboard
+    return L.keyCenterX[1] + (semi - P.keysSemi[1]) / S.stepSemi * (L.keyWidth + L.keyGap);
+  }
+  function wrapByChars(text, maxChars) {                   // like the lab's narration: lines of at most maxChars
+    const out = [];
+    String(text).split('\n').forEach(par => {
+      let line = '';
+      par.split(/\s+/).forEach(word => {
+        if (line && (line + ' ' + word).length > maxChars) { out.push(line); line = word; } else line = line ? line + ' ' + word : word;
+      });
+      out.push(line);
+    });
+    return out;
+  }
+  /* Narration line at the top (and, under it, a short label such as "stray note"). */
+  function drawNarration(text, label) {
+    const sz = Math.max(12, Math.round(A.narrSize * L.scale));
+    const lines = wrapByChars(text || '', A.wrapChars);
+    const yTop = Math.round(H * 0.055);
+    setFont(sz); g.fillStyle = rgb(C.text); g.textAlign = 'center'; g.textBaseline = 'top';
+    lines.forEach((line, i) => { if (line) g.fillText(line, W / 2, yTop + i * 1.3 * sz); });
+    if (label) g.fillText(label, W / 2, yTop + Math.round((lines.length * 1.3 + 0.6) * sz));
+  }
+  /* One picture of an animation. p: narr, centerSemi, litKey, dots[], alphas[], curveMu, curveFrac, arrow{from,to,label,grow} */
+  function drawAnim(p) {
+    const sc = L.scale;
+    drawKeyboard({ fillIdx: p.litKey });
+    if (p.curveMu !== undefined && p.curveMu !== null) {                       // bell curve, swept in from the left
+      const frac = p.curveFrac === undefined ? 1 : p.curveFrac;
+      const lo = Math.max(p.curveMu - 3 * A.sigma, P.keysSemi[1]), hi = Math.min(p.curveMu + 3 * A.sigma, P.keysSemi[P.nKeys]);
+      const n = 120, nShow = Math.min(n, Math.max(2, Math.round(frac * n)));
+      g.strokeStyle = rgb(A.curveColor); g.lineWidth = Math.max(1, Math.round(A.curveThickness * sc)); g.lineJoin = 'round';
+      g.beginPath();
+      for (let k = 0; k < nShow; k++) {
+        const s = lo + (hi - lo) * k / (n - 1);
+        const y = L.curveBaseY - Math.exp(-0.5 * Math.pow((s - p.curveMu) / A.sigma, 2)) * L.curveHeight;
+        if (k === 0) g.moveTo(semiX(s), y); else g.lineTo(semiX(s), y);
+      }
+      g.stroke();
+    }
+    if (p.dots && p.dots.length) {                                             // lingering dots (a new one fades in)
+      const r = Math.max(3, Math.round(A.dotSize * sc) / 2);
+      p.dots.forEach((s, i) => {
+        const a = p.alphas && p.alphas.length === p.dots.length ? Math.min(Math.max(p.alphas[i], 0), 1) : 1;
+        g.fillStyle = rgb(A.dotColor.map(v => v * a));
+        g.beginPath(); g.arc(semiX(s), L.dotBandY, r, 0, 2 * Math.PI); g.fill();
+      });
+    }
+    if (p.arrow) {                                                             // shift / step arrow
+      const x0 = semiX(p.arrow.from), x1 = semiX(p.arrow.to), y = L.arrowY;
+      if (Math.abs(x1 - x0) >= 2) {
+        const grow = Math.min(Math.max(p.arrow.grow === undefined ? 1 : p.arrow.grow, 0), 1);
+        g.strokeStyle = rgb(A.arrowColor); g.fillStyle = rgb(A.arrowColor); g.lineWidth = Math.max(1, Math.round(A.arrowThickness * sc));
+        g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + (x1 - x0) * grow, y); g.stroke();
+        if (grow >= 0.999) {
+          const dir = Math.sign(x1 - x0), hLen = Math.min(Math.round(A.arrowHead * sc), Math.abs(x1 - x0) / 2), hWid = hLen * 0.6;
+          g.beginPath(); g.moveTo(x1, y); g.lineTo(x1 - dir * hLen, y - hWid); g.lineTo(x1 - dir * hLen, y + hWid); g.closePath(); g.fill();
+          if (p.arrow.label) {
+            const lsz = Math.max(12, Math.round((A.narrSize - 6) * sc));
+            setFont(lsz); g.textAlign = 'center'; g.textBaseline = 'bottom';
+            g.fillText(p.arrow.label, (x0 + x1) / 2, y - hWid - 8);
+          }
+        }
+      }
+    }
+    if (p.centerSemi !== undefined && p.centerSemi !== null) {                 // pointer at the passage center
+      const x = semiX(p.centerSemi), w = Math.max(10, Math.round(A.pointerWidth * sc)), h = Math.max(8, Math.round(A.pointerHeight * sc));
+      g.fillStyle = rgb(A.pointerColor);
+      g.beginPath(); g.moveTo(x, L.pointerY); g.lineTo(x - w / 2, L.pointerY - h); g.lineTo(x + w / 2, L.pointerY - h); g.closePath(); g.fill();
+    }
+    if (p.narr) drawNarration(p.narr, p.label);
   }
 
   // =========================================================================================================
@@ -1041,10 +1152,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
     await nextFrame();
   }
 
-  async function playMelody(style) {                       // sim_playMelody.m: the fixed demonstration tune, lit keys
+  /* "This is what it sounds like." and the fixed demonstration tune with lit keys (sim_soundsLike.m, sim_playMelody.m) */
+  async function playMelody(style, preSec) {
     showPointer = false;
     screenName = 'melody';
     const m = PT.melody(style), o = S.melody;
+    const head = T.soundsLike;
     ensureAudio();
     let t = o.leadInSec;
     const notes = m.semi.map((s, i) => {
@@ -1054,18 +1167,95 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
       return nt;
     });
     const endSec = t;
-    scene = () => drawKeyboard({ instruction: m.title });
-    await sleep(o.preSec);
+    scene = () => drawAnim({ narr: head });
+    await sleep(preSec === undefined ? o.preSec : preSec);
     await playList(notes, endSec, tA => {
       let lit = NaN, label = '';
       for (const nt of notes) {
         if (tA >= nt.t && tA < nt.t + nt.dur) lit = nt.keyIdx;
         if (nt.isEvent && tA >= nt.t && tA < nt.t + o.labelHoldSec) label = m.eventLabel;
       }
-      drawKeyboard({ instruction: m.title, fillIdx: lit, subLabel: label });
+      drawAnim({ narr: head, label: label, litKey: lit });
     });
-    scene = () => drawKeyboard({ instruction: m.title });
+    scene = () => drawAnim({ narr: head });
     await sleep(o.postSec);
+  }
+
+  // ---- the two explainer animations (sim_changepoint.m, sim_oddball.m, sim_revealNotes.m) ----------------------
+  /* Notes one at a time: the key lights while the note sounds and its dot fades in above it, then stays.
+     mode 'accumulate' keeps the earlier dots, 'last' keeps only the newest. Returns the dots now shown. */
+  async function revealNotes(narr, centerSemi, newNotes, dots, mode) {
+    for (const cur of newNotes) {
+      const key = PT.nearestKey(cur);
+      const base = mode === 'last' ? [] : dots.slice();
+      const tHeard = playKey(key, 'note', A.leadSec);
+      await sleepUntilReal(tHeard);
+      const t0 = now();
+      scene = () => {
+        const frac = Math.min(1, Math.max(0, (now() - t0) * SPEED / S.noteSec));
+        drawAnim({ narr: narr, centerSemi: centerSemi, litKey: key, dots: base.concat([cur]), alphas: base.map(() => 1).concat([frac]) });
+      };
+      await sleep(S.noteSec);
+      dots = base.concat([cur]);
+      const shown = dots.slice();
+      scene = () => drawAnim({ narr: narr, centerSemi: centerSemi, dots: shown });
+      await sleep(A.holdSec);
+    }
+    return dots;
+  }
+  const clampSemi = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+
+  async function animChangepoint() {                       // "Steady passage with sudden shifts"
+    showPointer = false; screenName = 'anim';
+    const lo = P.stimRangeSemi[0], hi = P.stimRangeSemi[1];
+    const notes1 = A.cpNoteOff1.map(o => clampSemi(A.cpMu1 + o, lo, hi)), notes2 = A.cpNoteOff2.map(o => clampSemi(A.cpMu2 + o, lo, hi));
+    // (1) the passage pointer
+    scene = () => drawAnim({ narr: T.cpN1, centerSemi: A.cpMu1 });
+    await sleep(A.phasePauseSec);
+    // (2) notes one at a time near the center
+    const dots = await revealNotes(T.cpN2, A.cpMu1, notes1, [], 'accumulate');
+    await sleep(A.phasePauseSec);
+    // (3) the bell curve sweeps in over the dots
+    let t0 = now();
+    scene = () => drawAnim({ narr: T.cpN3, centerSemi: A.cpMu1, dots: dots, curveMu: A.cpMu1, curveFrac: Math.min(1, (now() - t0) * SPEED / A.curveSec) });
+    await sleep(A.curveSec + A.phasePauseSec * 1.4);
+    // (4) the whole passage shifts: the arrow grows, then the pointer jumps and dots and curve clear
+    t0 = now();
+    scene = () => drawAnim({ narr: T.cpN4, centerSemi: A.cpMu1, dots: dots, curveMu: A.cpMu1,
+                             arrow: { from: A.cpMu1, to: A.cpMu2, label: T.cpEventLabel, grow: Math.min(0.99, (now() - t0) * SPEED / A.arrowSec) } });
+    await sleep(A.arrowSec);
+    scene = () => drawAnim({ narr: T.cpN4, centerSemi: A.cpMu2, arrow: { from: A.cpMu1, to: A.cpMu2, label: T.cpEventLabel, grow: 1 } });
+    await sleep(A.phasePauseSec * 1.3);
+    // (5) new notes near the new center
+    await revealNotes(T.cpN5, A.cpMu2, notes2, [], 'accumulate');
+    await sleep(A.phasePauseSec * 1.5);
+  }
+
+  async function driftSteps(narr, cur, steps, dots) {      // one step = arrow grows, pointer moves, a note plays right there
+    const lo = S.latentRangeSemi[0], hi = S.latentRangeSemi[1];
+    for (const step of steps) {
+      const from = cur, nxt = clampSemi(cur + step, lo, hi);
+      const lastDot = dots.length ? [dots[dots.length - 1]] : [];
+      const t0 = now();
+      scene = () => drawAnim({ narr: narr, centerSemi: from, dots: lastDot, arrow: { from: from, to: nxt, label: '', grow: Math.min(0.99, (now() - t0) * SPEED / A.arrowSec) } });
+      await sleep(A.arrowSec);
+      scene = () => drawAnim({ narr: narr, centerSemi: nxt, dots: lastDot, arrow: { from: from, to: nxt, label: '', grow: 1 } });
+      await sleep(A.holdSec);
+      dots = await revealNotes(narr, nxt, [nxt], dots, 'last');
+      await sleep(A.stepPauseSec);
+      cur = nxt;
+    }
+    return { cur, dots };
+  }
+  async function animOddball() {                           // "Wandering passage with stray notes"
+    showPointer = false; screenName = 'anim';
+    let r = await driftSteps(T.obN1, A.obStart, A.obSteps, []);               // the notes wander
+    await sleep(A.phasePauseSec);
+    const stray = clampSemi(A.obOddball, P.stimRangeSemi[0], P.stimRangeSemi[1]);
+    const dots = await revealNotes(T.obN3, r.cur, [stray], r.dots, 'accumulate');   // one note strays; the pointer stays
+    await sleep(A.phasePauseSec * 1.4);
+    await driftSteps(T.obN4, r.cur, A.obReversionSteps, dots);                // and the wandering resumes
+    await sleep(A.phasePauseSec * 1.5);
   }
 
   /* The keyboard response screen (mergedTask_collectKeyResponse.m). mode 'REPRODUCE' | 'PREDICT'. */
@@ -1263,8 +1453,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
     await titledPage(T.s2title, T.s2body, '');
     for (let k = 0; k < run.order.length; k++) {
       const st = styleText(run.order[k]);
-      await titledPage('Style ' + (k + 1) + ': ' + st.desc, st.body + '\n\n' + T.demoLead, st.sub);
-      await playMelody(run.order[k]);
+      await titledPage('Style ' + (k + 1) + ': ' + st.desc, st.body, st.sub);
+      if (run.order[k] === 'CHANGEPOINT') await animChangepoint(); else await animOddball();   // the lab's animation
+      await playMelody(run.order[k]);                                                          // then what it sounds like
     }
     await titledPage(T.s7title, T.s7body, '');
   }
@@ -1272,8 +1463,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
   async function runSession(sessionNum) {
     const style = run.order[sessionNum - 1], st = styleText(style);
     const specs = PT.mainSpecs(sessionNum, style);
-    await titledPage(T.remTitle.replace('{desc}', st.desc), st.rem + '\n\n' + T.demoLead, st.sub);   // short reminder of this style
-    await playMelody(style);
+    await titledPage(T.remTitle.replace('{desc}', st.desc), st.rem, st.sub);   // reminder: one text page, then the tune (no animation)
+    await playMelody(style, S.melody.reminderPreSec);
     await banner(style + ' BLOCK', 'Get ready for the next block.', S.blockBannerSec);
     for (let i = 0; i < specs.length; i++) {
       await playScale();
@@ -1382,6 +1573,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
     document.getElementById('durPractice').textContent = '(about ' + pracMin + ' minutes)';
     document.getElementById('durS1').textContent = '(about ' + sessMin + ' minutes)';
     document.getElementById('durS2').textContent = '(about ' + sessMin + ' minutes)';
+    document.getElementById('versionLabel').textContent = 'Version ' + S.version.replace('frequency_effort_task web ', '') +
+      ': each style is explained with its animation, then "This is what it sounds like."';
     if (params.get('id')) document.getElementById('idInput').value = params.get('id');
     const wanted = params.get('part');
     if (wanted) { const el = document.querySelector('input[name=part][value="' + wanted + '"]'); if (el) el.checked = true; }

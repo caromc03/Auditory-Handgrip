@@ -94,7 +94,7 @@ prefs.training.doFeedback    = true;
 prefs.training.nFeedbackTrialsPerSubblock = prefs.training.nSoundTrials;  % all practice trials get feedback
 
 
-prefs.main.nSoundTrialsPerSubblock    = 65;   % 65 x 2 subblocks per session, about 34 min with the response times seen in piloting
+prefs.main.nSoundTrialsPerSubblock    = 55;   % 55 x 2 subblocks per session (matches the online/web version), ~29 min at the pace seen in piloting
 prefs.main.nFeedbackTrialsPerSubblock = 5;    % random feedback trials per MAIN subblock
 prefs.main.effortMixPct               = 0.70; % fraction of trials with the dominant effort type
 prefs.main.maxConsecutiveSameEffort   = 10;   % max consecutive same-effort trials in one subblock

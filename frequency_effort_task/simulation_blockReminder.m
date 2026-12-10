@@ -6,9 +6,15 @@ function info = simulation_blockReminder(window, prefs, devices, blockType, abor
 %   blockType = 'ODDBALL'     -> re-explains only the "wandering passage with stray notes" style
 %   anything else (e.g. 'RANDOM') -> does nothing
 %
-% It is the SAME text-screen + animation code as the full pre-task explainer
-% (simulation_auditoryTask), just with the shorter settings from sim_defaults(prefs,'reminder')
-% -- fewer notes, quicker, shorter pauses. Tune it via prefs.sim.reminder.* in auditoryTaskprefs.
+% What it shows (2026-12-10): one text page naming the style, then the style's demonstration melody
+% with the keys lighting up ("This is what it sounds like."; sim_soundsLike). The animation with the
+% pointer, dots and bell curve is NOT repeated here: it is shown once, in the full explainer after the
+% practice (simulation_auditoryTask). Switches, in auditoryTaskprefs.m:
+%   prefs.sim.reminder.showText      = true;   % false = no text page: the melody alone, under the line "Reminder: <style>"
+%   prefs.sim.reminder.showAnimation = false;  % true  = also replay the short animation before the melody, as before
+%   prefs.sim.reminder.melodyAfter   = true;   % false = no melody (then the animation is shown)
+% If the melody cannot be played (no sound), the short animation is shown instead, so the reminder is
+% never empty. The short animation's own settings are prefs.sim.reminder.* (sim_defaults(prefs,'reminder')).
 %
 % Unlike the full explainer it opens NOTHING: it draws into the task's already-open window and
 % plays notes through the task's already-open audio device (devices.pah + devices.toneBank).
@@ -35,18 +41,32 @@ oldFont  = Screen('TextFont',  win);
 
 info.tStart = GetSecs();
 try
-    switch info.blockType
-        case 'CHANGEPOINT'
-            ttl = sprintf(sim.txt.remTitle, sim.txt.cpDesc);
-            sim_textScreen(window, prefs, sim, ttl, sim.txt.cpRemBody, [], abortKey, sim.txt.cpSub);
-            sim_changepoint(window, prefs, layout, sim, abortKey, devices);
-        case 'ODDBALL'
-            ttl = sprintf(sim.txt.remTitle, sim.txt.obDesc);
-            sim_textScreen(window, prefs, sim, ttl, sim.txt.obRemBody, [], abortKey, sim.txt.obSub);
-            sim_oddball(window, prefs, layout, sim, abortKey, devices);
+    showText = local_get(sim, 'showText', true);
+    showAnim = local_get(sim, 'showAnimation', false);
+    if strcmp(info.blockType, 'CHANGEPOINT')
+        ttl = sprintf(sim.txt.remTitle, sim.txt.cpDesc);
+        body = sim.txt.cpRemBody;
+        sub = sim.txt.cpSub;
+    else
+        ttl = sprintf(sim.txt.remTitle, sim.txt.obDesc);
+        body = sim.txt.obRemBody;
+        sub = sim.txt.obSub;
+    end
+    if showText
+        sim_textScreen(window, prefs, sim, ttl, body, [], abortKey, sub);
+    end
+    if showAnim
+        local_animation(window, prefs, layout, sim, abortKey, devices, info.blockType);
+    end
+    headline = '';
+    if ~showText && ~showAnim
+        headline = ttl;                         % nothing came before the melody: name the style above the keys
+    end
+    played = sim_soundsLike(window, devices, prefs, layout, sim, info.blockType, abortKey, headline);
+    if ~played && ~showAnim
+        local_animation(window, prefs, layout, sim, abortKey, devices, info.blockType);   % no melody: the animation instead
     end
 
-    % leave a clean background for whatever the task draws next (the block banner)
     Screen('FillRect', win, prefs.bgColor);
     Screen('Flip', win);
     local_cleanup(win, oldSize, oldStyle, oldFont);
@@ -60,6 +80,23 @@ info.durationSec = info.tEnd - info.tStart;
 info.shown       = true;
 end
 
+
+function local_animation(window, prefs, layout, sim, abortKey, devices, blockType)
+% The short animation of one style (the reminder settings of sim_defaults).
+if strcmp(blockType, 'CHANGEPOINT')
+    sim_changepoint(window, prefs, layout, sim, abortKey, devices);
+else
+    sim_oddball(window, prefs, layout, sim, abortKey, devices);
+end
+end
+
+function v = local_get(s, name, defaultValue)
+if isstruct(s) && isfield(s, name) && ~isempty(s.(name))
+    v = s.(name);
+else
+    v = defaultValue;
+end
+end
 
 function local_cleanup(win, oldSize, oldStyle, oldFont)
 try, Screen('TextSize',  win, oldSize);  catch, end %#ok<CTCH>
