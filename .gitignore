@@ -6,6 +6,9 @@ figures/
 auditory_effort_task/Task_Data/
 auditory_effort_task/eyelinkData/
 auditory_effort_task/behavior_results/
+frequency_effort_task/eyelinkData/
+frequency_effort_task/behavior_results/
+frequency_effort_task.zip
 
 # OS / editor cruft
 .DS_Store
