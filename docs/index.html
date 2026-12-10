@@ -99,7 +99,7 @@ const PT = (function () {
   // SETTINGS
   // ---------------------------------------------------------------------------------------------------
   const SETTINGS = {
-    version: 'frequency_effort_task web 2026-12-10c',   // shown in small print at the bottom of the start page
+    version: 'frequency_effort_task web 2026-12-10d',   // shown in small print at the bottom of the start page
 
     // ---- how much of the task ----
     practiceBlocks: 2,              // practice blocks (notes spread over the whole keyboard, feedback on every note)
@@ -177,7 +177,8 @@ const PT = (function () {
       leadSec: 0.08,
       dotSize: 16, pointerWidth: 34, pointerHeight: 20, curveThickness: 4, arrowThickness: 4, arrowHead: 18,
       narrSize: 30, wrapChars: 60,
-      curveColor: [143, 129, 29], arrowColor: [128, 128, 128], dotColor: [128, 128, 128], pointerColor: [128, 128, 128]
+      curveColor: [143, 129, 29], arrowColor: [128, 128, 128], dotColor: [128, 128, 128], pointerColor: [128, 128, 128],
+      strayColor: [183, 108, 94]                   // the stray note's key, dot and label in the oddball animation and tune (the lab's matched red)
     },
 
     // ---- colors (the lab's values) ----
@@ -251,7 +252,7 @@ const PT = (function () {
       'shifts to a new part of the keyboard -- and from then on, the notes come from around the new center.',
     obDesc: 'Wandering Passage with Stray Notes', obSub: '(Oddball)',
     obBody: 'Here your partner\'s notes wander gradually, a small step at a time. Once in a while your partner plays a ' +
-      'single stray note far away -- a one-off slip. The music then goes back to the wandering notes, as if the stray had never happened.',
+      'single stray note far away -- a one-off slip (shown here in red). The music then goes back to the wandering notes, as if the stray had never happened.',
     // narration during the animations (sim_defaults.m)
     cpN1: 'The passage sits in one part of the keyboard...',
     cpN2: 'Your partner\'s notes fall near its center.',
@@ -259,7 +260,7 @@ const PT = (function () {
     cpN4: 'Every so often the whole passage shifts...',
     cpN5: '...and now the notes come from around the new center.',
     obN1: 'The notes wander step by step.',
-    obN3: 'Sometimes one note strays far away -- a one-off slip.',
+    obN3: 'Sometimes one note strays far away -- a one-off slip (shown in red).',
     obN4: 'BUT it was a one-off: the notes go back to wandering, as before.',
     soundsLike: 'This is what it sounds like.',
     s7title: 'You\'re Ready',
@@ -270,7 +271,7 @@ const PT = (function () {
     cpRemBody: 'In this session the passage stays in one place, and the notes fall near its center. Every so often the ' +
       'WHOLE passage shifts to a new part of the keyboard -- from then on the notes come from around the new center.',
     obRemBody: 'In this session your partner\'s notes wander in small steps. Once in a while a single note strays far ' +
-      'away -- a one-off slip -- and then the notes go back to wandering as before.',
+      'away -- a one-off slip (shown in red in the example) -- and then the notes go back to wandering as before.',
     cpEventLabel: 'passage shifts', obEventLabel: 'stray note',
     // online-only screens
     clickToBegin: 'Click anywhere to begin.',
@@ -592,10 +593,11 @@ const PT = (function () {
       });
       title = TEXT.cpDesc; eventLabel = TEXT.cpEventLabel;
     } else if (style === 'ODDBALL') {
-      // wandering line in steps of 1-2 semitones; the three strays (21, 2, 23) are 14 semitones from where the line is
-      semi = [7, 9, 11, 9, 7, 5, 7, 21, 9, 11, 12, 14, 12, 14, 16, 17, 16, 2, 14, 12, 11, 9, 7, 9, 23, 11, 12];
+      // wandering line in steps of 1-2 semitones; the three strays (23, 0, 24) are 15-16 semitones from where the line is,
+      // and each stray is held for two beats, so the tune slows down on it
+      semi = [7, 9, 11, 9, 7, 5, 7, 23, 9, 11, 12, 14, 12, 14, 16, 17, 16, 0, 14, 12, 11, 9, 7, 9, 24, 11, 12];
       isEvent = semi.map((_, i) => [8, 18, 25].indexOf(i + 1) >= 0);
-      beats = semi.map((_, i) => (i === semi.length - 1 ? 2 : 1));
+      beats = semi.map((_, i) => (i === semi.length - 1 || isEvent[i] ? 2 : 1));
       title = TEXT.obDesc; eventLabel = TEXT.obEventLabel;
     } else {
       throw new Error('melody: style must be CHANGEPOINT or ODDBALL');
@@ -751,7 +753,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
     fillBg(C.bg);
     if (Number.isFinite(st.fillIdx) && st.fillIdx >= 1 && st.fillIdx <= L.nKeys) {
       const r = L.keyRects[st.fillIdx];
-      g.fillStyle = rgb(C.keyFill); g.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
+      g.fillStyle = rgb(st.fillColor || C.keyFill); g.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
     }
     for (let k = 1; k <= L.nKeys; k++) frameRect(L.keyRects[k], C.keyOutline, L.outlinePx);
     if (Number.isFinite(st.hoverIdx) && st.hoverIdx >= 1 && st.hoverIdx <= L.nKeys) frameRect(L.keyRects[st.hoverIdx], C.keyOutline, L.hoverPx);
@@ -807,18 +809,19 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
     return out;
   }
   /* Narration line at the top (and, under it, a short label such as "stray note"). */
-  function drawNarration(text, label) {
+  function drawNarration(text, label, labelColor) {
     const sz = Math.max(12, Math.round(A.narrSize * L.scale));
     const lines = wrapByChars(text || '', A.wrapChars);
     const yTop = Math.round(H * 0.055);
     setFont(sz); g.fillStyle = rgb(C.text); g.textAlign = 'center'; g.textBaseline = 'top';
     lines.forEach((line, i) => { if (line) g.fillText(line, W / 2, yTop + i * 1.3 * sz); });
-    if (label) g.fillText(label, W / 2, yTop + Math.round((lines.length * 1.3 + 0.6) * sz));
+    if (label) { g.fillStyle = rgb(labelColor || C.text); g.fillText(label, W / 2, yTop + Math.round((lines.length * 1.3 + 0.6) * sz)); }
   }
-  /* One picture of an animation. p: narr, centerSemi, litKey, dots[], alphas[], curveMu, curveFrac, arrow{from,to,label,grow} */
+  /* One picture of an animation. p: narr, label, labelColor, centerSemi, litKey, litColor, dots[], alphas[], lastDotColor,
+     curveMu, curveFrac, arrow{from,to,label,grow} */
   function drawAnim(p) {
     const sc = L.scale;
-    drawKeyboard({ fillIdx: p.litKey });
+    drawKeyboard({ fillIdx: p.litKey, fillColor: p.litColor });
     if (p.curveMu !== undefined && p.curveMu !== null) {                       // bell curve, swept in from the left
       const frac = p.curveFrac === undefined ? 1 : p.curveFrac;
       const lo = Math.max(p.curveMu - 3 * A.sigma, P.keysSemi[1]), hi = Math.min(p.curveMu + 3 * A.sigma, P.keysSemi[P.nKeys]);
@@ -836,7 +839,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
       const r = Math.max(3, Math.round(A.dotSize * sc) / 2);
       p.dots.forEach((s, i) => {
         const a = p.alphas && p.alphas.length === p.dots.length ? Math.min(Math.max(p.alphas[i], 0), 1) : 1;
-        g.fillStyle = rgb(A.dotColor.map(v => v * a));
+        const dotCol = (i === p.dots.length - 1 && p.lastDotColor) ? p.lastDotColor : A.dotColor;
+        g.fillStyle = rgb(dotCol.map(v => v * a));
         g.beginPath(); g.arc(semiX(s), L.dotBandY, r, 0, 2 * Math.PI); g.fill();
       });
     }
@@ -862,7 +866,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
       g.fillStyle = rgb(A.pointerColor);
       g.beginPath(); g.moveTo(x, L.pointerY); g.lineTo(x - w / 2, L.pointerY - h); g.lineTo(x + w / 2, L.pointerY - h); g.closePath(); g.fill();
     }
-    if (p.narr) drawNarration(p.narr, p.label);
+    if (p.narr) drawNarration(p.narr, p.label, p.labelColor);
   }
 
   // =========================================================================================================
@@ -1158,6 +1162,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
     screenName = 'melody';
     const m = PT.melody(style), o = S.melody;
     const head = T.soundsLike;
+    const eventColor = m.style === 'ODDBALL' ? A.strayColor : null;   // stray keys and the words "stray note" in red
     ensureAudio();
     let t = o.leadInSec;
     const notes = m.semi.map((s, i) => {
@@ -1170,12 +1175,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
     scene = () => drawAnim({ narr: head });
     await sleep(preSec === undefined ? o.preSec : preSec);
     await playList(notes, endSec, tA => {
-      let lit = NaN, label = '';
+      let lit = NaN, label = '', litColor = null;
       for (const nt of notes) {
-        if (tA >= nt.t && tA < nt.t + nt.dur) lit = nt.keyIdx;
+        if (tA >= nt.t && tA < nt.t + nt.dur) { lit = nt.keyIdx; litColor = nt.isEvent ? eventColor : null; }
         if (nt.isEvent && tA >= nt.t && tA < nt.t + o.labelHoldSec) label = m.eventLabel;
       }
-      drawAnim({ narr: head, label: label, litKey: lit });
+      drawAnim({ narr: head, label: label, labelColor: eventColor, litKey: lit, litColor: litColor });
     });
     scene = () => drawAnim({ narr: head });
     await sleep(o.postSec);
@@ -1184,7 +1189,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
   // ---- the two explainer animations (sim_changepoint.m, sim_oddball.m, sim_revealNotes.m) ----------------------
   /* Notes one at a time: the key lights while the note sounds and its dot fades in above it, then stays.
      mode 'accumulate' keeps the earlier dots, 'last' keeps only the newest. Returns the dots now shown. */
-  async function revealNotes(narr, centerSemi, newNotes, dots, mode) {
+  async function revealNotes(narr, centerSemi, newNotes, dots, mode, look) {
+    const lk = look || {};                                 // look: { litColor, lastDotColor } for the stray
     for (const cur of newNotes) {
       const key = PT.nearestKey(cur);
       const base = mode === 'last' ? [] : dots.slice();
@@ -1193,12 +1199,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
       const t0 = now();
       scene = () => {
         const frac = Math.min(1, Math.max(0, (now() - t0) * SPEED / S.noteSec));
-        drawAnim({ narr: narr, centerSemi: centerSemi, litKey: key, dots: base.concat([cur]), alphas: base.map(() => 1).concat([frac]) });
+        drawAnim({ narr: narr, centerSemi: centerSemi, litKey: key, litColor: lk.litColor, lastDotColor: lk.lastDotColor,
+                   dots: base.concat([cur]), alphas: base.map(() => 1).concat([frac]) });
       };
       await sleep(S.noteSec);
       dots = base.concat([cur]);
       const shown = dots.slice();
-      scene = () => drawAnim({ narr: narr, centerSemi: centerSemi, dots: shown });
+      scene = () => drawAnim({ narr: narr, centerSemi: centerSemi, dots: shown, lastDotColor: lk.lastDotColor });
       await sleep(A.holdSec);
     }
     return dots;
@@ -1231,15 +1238,18 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
     await sleep(A.phasePauseSec * 1.5);
   }
 
-  async function driftSteps(narr, cur, steps, dots) {      // one step = arrow grows, pointer moves, a note plays right there
+  async function driftSteps(narr, cur, steps, dots, firstDotColor) {   // one step = arrow grows, pointer moves, a note plays right there
     const lo = S.latentRangeSemi[0], hi = S.latentRangeSemi[1];
+    let first = true;
     for (const step of steps) {
       const from = cur, nxt = clampSemi(cur + step, lo, hi);
       const lastDot = dots.length ? [dots[dots.length - 1]] : [];
+      const dotColor = first && firstDotColor ? firstDotColor : null;   // the stray's dot stays red until the next note replaces it
+      first = false;
       const t0 = now();
-      scene = () => drawAnim({ narr: narr, centerSemi: from, dots: lastDot, arrow: { from: from, to: nxt, label: '', grow: Math.min(0.99, (now() - t0) * SPEED / A.arrowSec) } });
+      scene = () => drawAnim({ narr: narr, centerSemi: from, dots: lastDot, lastDotColor: dotColor, arrow: { from: from, to: nxt, label: '', grow: Math.min(0.99, (now() - t0) * SPEED / A.arrowSec) } });
       await sleep(A.arrowSec);
-      scene = () => drawAnim({ narr: narr, centerSemi: nxt, dots: lastDot, arrow: { from: from, to: nxt, label: '', grow: 1 } });
+      scene = () => drawAnim({ narr: narr, centerSemi: nxt, dots: lastDot, lastDotColor: dotColor, arrow: { from: from, to: nxt, label: '', grow: 1 } });
       await sleep(A.holdSec);
       dots = await revealNotes(narr, nxt, [nxt], dots, 'last');
       await sleep(A.stepPauseSec);
@@ -1252,9 +1262,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
     let r = await driftSteps(T.obN1, A.obStart, A.obSteps, []);               // the notes wander
     await sleep(A.phasePauseSec);
     const stray = clampSemi(A.obOddball, P.stimRangeSemi[0], P.stimRangeSemi[1]);
-    const dots = await revealNotes(T.obN3, r.cur, [stray], r.dots, 'accumulate');   // one note strays; the pointer stays
+    const dots = await revealNotes(T.obN3, r.cur, [stray], r.dots, 'accumulate',
+                                   { litColor: A.strayColor, lastDotColor: A.strayColor });   // one note strays, in red; the pointer stays
     await sleep(A.phasePauseSec * 1.4);
-    await driftSteps(T.obN4, r.cur, A.obReversionSteps, dots);                // and the wandering resumes
+    await driftSteps(T.obN4, r.cur, A.obReversionSteps, dots, A.strayColor);  // and the wandering resumes
     await sleep(A.phasePauseSec * 1.5);
   }
 
@@ -1574,7 +1585,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
     document.getElementById('durS1').textContent = '(about ' + sessMin + ' minutes)';
     document.getElementById('durS2').textContent = '(about ' + sessMin + ' minutes)';
     document.getElementById('versionLabel').textContent = 'Version ' + S.version.replace('frequency_effort_task web ', '') +
-      ': each style is explained with its animation, then "This is what it sounds like."';
+      ': animation, then "This is what it sounds like."; stray notes shown in red.';
     if (params.get('id')) document.getElementById('idInput').value = params.get('id');
     const wanted = params.get('part');
     if (wanted) { const el = document.querySelector('input[name=part][value="' + wanted + '"]'); if (el) el.checked = true; }

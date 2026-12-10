@@ -18,6 +18,8 @@ function played = sim_soundsLike(window, devices, prefs, layout, sim, style, abo
 %   melodyPreSec    how long the line is up before the first note (default 2.5 s, 2.0 s in the reminder)
 %   melodyPostSec   pause after the last note (default 1.5 s)
 %   melodyBeatSec   length of one short note (default 0.30 s; larger = slower tune)
+%   strayColor      colour of the stray keys in the oddball melody (default prefs.fdbk.incorrectArc, the
+%                   photometer-matched red of the feedback screen; [128 128 128] = grey like the other keys)
 % Wording (prefs.sim.txt.<name>):
 %   cpSoundsLike, obSoundsLike    default 'This is what it sounds like.'
 % The notes of the two melodies are in simulation_functions/sim_melody.m.
@@ -58,6 +60,9 @@ o.wrapChars = local_get(sim, 'wrapChars', 60);
 o.preSec = local_get(sim, 'melodyPreSec', min(2.5, local_get(sim, 'phasePauseSec', 2.5)));
 o.postSec = local_get(sim, 'melodyPostSec', 1.5);
 o.beatSec = local_get(sim, 'melodyBeatSec', 0.30);
+if strcmp(style, 'ODDBALL')
+    o.eventColor = local_get(sim, 'strayColor', prefs.fdbk.incorrectArc);   % stray keys and the words "stray note" in red
+end
 
 win = window.onScreen;
 oldSize = Screen('TextSize', win);

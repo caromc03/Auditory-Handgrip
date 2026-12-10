@@ -19,11 +19,13 @@ function m = sim_melody(style, prefs)
 %                phrase 4 (center 12)  12 14 11 12  9 14 12      A  B  G# A  F# B  A
 % ODDBALL      27 notes. The line moves by the smallest steps of the scale (1 or 2 semitones; the task's
 %              walk has SD 2, so these are its typical small steps), and three times one note strays
-%              14 semitones away, more than an octave (the task's minimum is 6), so that the stray is
-%              unmistakable; after each stray the line carries on from where it was. Ends on A, held.
-%                7 9 11 9 7 5 7 [21] 9 11 12 14 12 14 16 17 16 [2] 14 12 11 9 7 9 [23] 11 12
-%              (2026-12-10: steps made smaller and strays larger than in the first version, where
-%              steps of up to 4 and strays of 9 to 12 semitones were hard to tell apart by ear.)
+%              15 or 16 semitones away, to the top or the bottom of the keyboard (the task's minimum
+%              is 6). Each stray is HELD for two beats, so the tune slows down on it, and after it the
+%              line carries on from where it was. Ends on A, held.
+%                7 9 11 9 7 5 7 [23] 9 11 12 14 12 14 16 17 16 [0] 14 12 11 9 7 9 [24] 11 12
+%              In the explainer the stray keys light up in red (sim_soundsLike / sim.strayColor).
+%              (History, 2026-12-10: version 1 had steps of up to 4 and strays of 9 to 12 semitones, hard
+%              to tell apart by ear; version 2 had steps of 1-2 and strays of 14; this is version 3.)
 %
 % m fields
 %   style, title          the style and its name (as in the explainer)
@@ -64,11 +66,12 @@ switch style
         m.eventLabel = 'passage shifts';
 
     case 'ODDBALL'
-        % wandering line in steps of 1-2 semitones; the three strays are 14 semitones from where the line is
-        semi = [7 9 11 9 7 5 7, 21, 9 11 12 14 12 14 16 17 16, 2, 14 12 11 9 7 9, 23, 11 12];
+        % wandering line in steps of 1-2 semitones; the three strays are 15-16 semitones from where the line is
+        semi = [7 9 11 9 7 5 7, 23, 9 11 12 14 12 14 16 17 16, 0, 14 12 11 9 7 9, 24, 11 12];
         isEvent = false(1, numel(semi));
-        isEvent([8 18 25]) = true;               % the three stray notes (21, 2 and 23)
+        isEvent([8 18 25]) = true;               % the three stray notes (23, 0 and 24)
         beats = ones(1, numel(semi));
+        beats(isEvent) = 2;                      % each stray is held twice as long: the tune slows down on it
         beats(end) = 2;
         centerSemi = local_centers(style, semi, isEvent);
         m.title = 'Wandering Passage with Stray Notes';

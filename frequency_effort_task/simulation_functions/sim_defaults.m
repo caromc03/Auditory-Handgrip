@@ -53,6 +53,7 @@ d.dotColor       = prefs.responseMarkerColor;   % [128 128 128]
 d.pointerColor   = prefs.responseMarkerColor;
 d.arrowColor     = [128 128 128];
 d.curveColor     = [143 129  29];      % palette mustard, same brightness as the key colour
+d.strayColor     = prefs.fdbk.incorrectArc;     % [183 108 94] photometer-matched red: the stray note in the oddball animation and melody
 
 % ---- timing -------------------------------------------------------------
 d.curveFrames    = 80;
@@ -90,7 +91,7 @@ t.cpBody = ['Here the passage stays in one place, and the notes fall near its ce
 t.obDesc = 'Wandering Passage with Stray Notes';
 t.obSub  = '(Oddball)';
 t.obBody = ['Here your partner''s notes wander gradually, a small step at a time. ' ...
-            'Once in a while your partner plays a single stray note far away -- a one-off slip. ' ...
+            'Once in a while your partner plays a single stray note far away -- a one-off slip (shown here in red). ' ...
             'The music then goes back to the wandering notes, as if the stray had never happened.'];
 
 t.s7title = 'You''re Ready';
@@ -109,7 +110,7 @@ t.cpArrowLabel = 'passage shifts';
 
 % one stable line for the WHOLE drift (no per-note repetition)
 t.obN1 = 'The notes wander step by step.';
-t.obN3 = 'Sometimes one note strays far away -- a one-off slip.';
+t.obN3 = 'Sometimes one note strays far away -- a one-off slip (shown in red).';
 t.obN4 = 'BUT it was a one-off: the notes go back to wandering, as before.';
 
 % wording used only by the short in-task reminder (simulation_blockReminder)
@@ -118,7 +119,7 @@ t.cpRemBody = ['In this session the passage stays in one place, and the notes fa
                'Every so often the WHOLE passage shifts to a new part of the keyboard -- from then on ' ...
                'the notes come from around the new center.'];
 t.obRemBody = ['In this session your partner''s notes wander in small steps. Once in a while a single ' ...
-               'note strays far away -- a one-off slip -- and then the notes go back to wandering as before.'];
+               'note strays far away -- a one-off slip (shown in red in the example) -- and then the notes go back to wandering as before.'];
 
 d.txt = t;
 

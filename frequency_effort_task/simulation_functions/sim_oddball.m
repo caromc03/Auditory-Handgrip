@@ -21,35 +21,46 @@ mergedTask_waitOrAbort(sim.phasePauseSec, abortKey);
 
 % ---- the lone stray note (pointer stays put) ---------------------------
 stray = min(max(sim.obOddball, prefs.pitch.stimRangeSemi(1)), prefs.pitch.stimRangeSemi(2));
-dots = sim_revealNotes(window, prefs, layout, sim, sim.txt.obN3, finalCentre, stray, dots, 'accumulate', abortKey, devices);
+strayColor = prefs.fdbk.incorrectArc;        % the stray's key and dot are shown in red (photometer-matched), sim.strayColor to change
+if isfield(sim, 'strayColor') && numel(sim.strayColor) == 3
+    strayColor = sim.strayColor(:)';
+end
+strayLook = struct('litColor', strayColor, 'lastDotColor', strayColor);
+dots = sim_revealNotes(window, prefs, layout, sim, sim.txt.obN3, finalCentre, stray, dots, 'accumulate', abortKey, devices, strayLook);
 mergedTask_waitOrAbort(sim.phasePauseSec * 1.4, abortKey);
 
 % ---- back to normal: the passage resumes wandering ---------------------
-local_driftSteps(window, prefs, layout, sim, abortKey, devices, sim.txt.obN4, finalCentre, revSteps, dots);
+local_driftSteps(window, prefs, layout, sim, abortKey, devices, sim.txt.obN4, finalCentre, revSteps, dots, strayColor);
 mergedTask_waitOrAbort(sim.phasePauseSec * 1.5, abortKey);
 end
 
 
 % ======================================================================
-function [cur, dots] = local_driftSteps(window, prefs, layout, sim, abortKey, devices, narr, cur, stepList, dots)
+function [cur, dots] = local_driftSteps(window, prefs, layout, sim, abortKey, devices, narr, cur, stepList, dots, firstDotColor)
 % One drift sweep: per step, grow a (numberless) arrow, move the pointer, and a note plays right at
 % the passage's new centre (only its dot stays: dotMode 'last').
+% firstDotColor (optional): colour of the dot that is still up when the sweep starts (the stray's dot
+% stays red until the next note replaces it).
+if nargin < 11, firstDotColor = []; end
 lo = prefs.task.latentRangeSemi(1);          % the wandering centre stays inside the task's latent range
 hi = prefs.task.latentRangeSemi(2);
 for i = 1:numel(stepList)
     nxt = min(max(cur + stepList(i), lo), hi);
+    keepColor = (i == 1) && numel(firstDotColor) == 3;
 
     % arrow grows (pointer at cur; the lingering dot stays visible)
     for f = 1:sim.arrowFrames
         local_checkAbort(abortKey);
         p = local_emptyP(); p.narr = narr; p.centerSemi = cur;
         if ~isempty(dots), p.dots = dots(end); p.dotAlphas = 1; end
+        if keepColor, p.lastDotColor = firstDotColor; end
         p.arrow = struct('from', cur, 'to', nxt, 'label', '', 'grow', f / sim.arrowFrames);
         sim_renderScene(window, prefs, layout, sim, p);
     end
     % pointer jumps to the new centre, arrow full
     p = local_emptyP(); p.narr = narr; p.centerSemi = nxt;
     if ~isempty(dots), p.dots = dots(end); p.dotAlphas = 1; end
+    if keepColor, p.lastDotColor = firstDotColor; end
     p.arrow = struct('from', cur, 'to', nxt, 'label', '', 'grow', 1);
     sim_renderScene(window, prefs, layout, sim, p);
     mergedTask_waitOrAbort(sim.holdSec, abortKey);

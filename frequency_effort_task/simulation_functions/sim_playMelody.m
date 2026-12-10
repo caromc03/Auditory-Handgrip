@@ -25,6 +25,8 @@ function info = sim_playMelody(window, devices, prefs, layout, m, abortKey, opts
 %                scaled like the keyboard, wrapped at wrapChars), with the event label under it, so the
 %                melody follows an animation without a change of look (see sim_soundsLike)
 %   wrapChars    line length for narrSize > 0 (default 60)
+%   eventColor   [] (default): event notes light up like every other key. [R G B]: the key of an event note
+%                (m.isEvent, e.g. a stray) lights up in this colour, and so does its label
 %
 % Timbre: the same harmonics, level and volume scale as the task's notes (prefs.pitch, prefs.audio).
 % TAB aborts (error 'User:Abort', as everywhere in the task).
@@ -35,7 +37,7 @@ if nargin < 7 || isempty(opts)
 end
 o = struct('beatSec', 0.30, 'sustainFrac', 0.92, 'envelope', 'pluck', 'decaySec', 0.35, 'showLabels', true, ...
     'showCenter', false, 'labelHoldSec', 1.2, 'leadInSec', 0.30, 'preSec', 1.0, 'postSec', 0.8, ...
-    'headline', '', 'narrSize', 0, 'wrapChars', 60);
+    'headline', '', 'narrSize', 0, 'wrapChars', 60, 'eventColor', []);
 fn = fieldnames(opts);
 for i = 1:numel(fn)
     if isfield(o, fn{i}) && ~isempty(opts.(fn{i}))
@@ -165,7 +167,15 @@ end
 if noteOn
     state.fillIdx = m.keyIdx(i);
 end
-mergedTask_drawKeyboard(window, prefs, layout, state);
+prefsK = prefs;
+labelColor = prefs.txtColor;
+if numel(o.eventColor) == 3
+    labelColor = o.eventColor(:)';                               % the event's words in the event colour
+    if noteOn && m.isEvent(i)
+        prefsK.keyboard.fillColor = o.eventColor(:)';            % this key lights up in the event colour
+    end
+end
+mergedTask_drawKeyboard(window, prefsK, layout, state);
 Screen('TextStyle', win, 0);
 Screen('TextFont', win, layout.textFont);
 if o.narrSize > 0                                                % the look of the explainer's narration
@@ -175,12 +185,12 @@ if o.narrSize > 0                                                % the look of t
     DrawFormattedText(win, o.headline, 'center', yTop, prefs.txtColor, o.wrapChars, [], [], 1.3);
     if showLabel
         nLines = 1 + sum(WrapString(o.headline, o.wrapChars) == sprintf('\n'));
-        DrawFormattedText(win, m.eventLabel, 'center', yTop + round((nLines * 1.3 + 0.6) * sz), prefs.txtColor);
+        DrawFormattedText(win, m.eventLabel, 'center', yTop + round((nLines * 1.3 + 0.6) * sz), labelColor);
     end
     Screen('TextSize', win, oldSz);
 elseif showLabel
     Screen('TextSize', win, layout.textSize);
-    DrawFormattedText(win, m.eventLabel, 'center', layout.instructionY + round(1.7 * layout.textSize), prefs.txtColor);
+    DrawFormattedText(win, m.eventLabel, 'center', layout.instructionY + round(1.7 * layout.textSize), labelColor);
 end
 if o.showCenter && isfinite(m.centerSemi(i))
     x = interp1(prefs.pitch.keysSemi(:), layout.keyCenterX(:), m.centerSemi(i), 'linear', 'extrap');

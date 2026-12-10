@@ -87,7 +87,11 @@ try
         local_text_screen(window, prefs, sprintf('%s\n\nPress SPACE to listen.', m.title));
         mergedTask_waitForSpace(prefs, abortKey, 0.3);
         while true
-            sim_playMelody(window, devices, prefs, layout, m, abortKey, playOpts);
+            thisOpts = playOpts;
+            if strcmp(m.style, 'ODDBALL')
+                thisOpts.eventColor = prefs.fdbk.incorrectArc;   % stray keys in red, as in the explainer
+            end
+            sim_playMelody(window, devices, prefs, layout, m, abortKey, thisOpts);
             local_text_screen(window, prefs, sprintf('%s\n\nSPACE = continue\nR = hear it again', m.title));
             if strcmp(local_wait_choice(abortKey, keySpace, keyReplay), 'next')
                 break;

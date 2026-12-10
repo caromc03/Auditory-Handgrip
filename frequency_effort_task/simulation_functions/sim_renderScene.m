@@ -4,6 +4,8 @@ function sim_renderScene(window, prefs, layout, sim, p, whenTime)
 %   p.narr        narration line at the top
 %   p.centerSemi  passage centre (semitones) -> pointer above the keys; [] = none
 %   p.litKey      key index currently sounding (drawn filled); [] = none
+%   p.litColor    [R G B] for the lit key instead of the usual grey (the stray note of the oddball animation)
+%   p.lastDotColor  [R G B] for the LAST dot of p.dots instead of the usual grey (the stray's dot)
 %   p.dots        semitones of the lingering note dots; p.dotAlphas (0..1) fades each one
 %   p.curveMu     bell curve centre (semitones); p.curveFrac (0..1) sweeps it in from the left
 %   p.arrow       struct('from', semi, 'to', semi, 'label', str, 'grow', 0..1); [] = none
@@ -12,10 +14,14 @@ win = window.onScreen;
 sc = layout.scale;
 
 state = struct('labels', true, 'confirm', struct('show', false, 'enabled', false, 'hover', false));
+prefsK = prefs;
 if isfield(p, 'litKey') && ~isempty(p.litKey)
     state.fillIdx = p.litKey;
+    if isfield(p, 'litColor') && numel(p.litColor) == 3
+        prefsK.keyboard.fillColor = p.litColor(:)';
+    end
 end
-mergedTask_drawKeyboard(window, prefs, layout, state);
+mergedTask_drawKeyboard(window, prefsK, layout, state);
 
 if isfield(p, 'curveMu') && ~isempty(p.curveMu)
     frac = 1;
@@ -35,6 +41,9 @@ if isfield(p, 'dots') && ~isempty(p.dots)
         x = sim_semiX(layout, prefs, p.dots(i));
         y = layout.dotBandY;
         col = sim.dotColor * alphas(i);          % fade = darken toward the black background (no alpha blending needed)
+        if i == n && isfield(p, 'lastDotColor') && numel(p.lastDotColor) == 3
+            col = p.lastDotColor(:)' * alphas(i);
+        end
         Screen('FillOval', win, col, [x - r, y - r, x + r, y + r]);
     end
 end
