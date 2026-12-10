@@ -99,7 +99,7 @@ const PT = (function () {
   // SETTINGS
   // ---------------------------------------------------------------------------------------------------
   const SETTINGS = {
-    version: 'frequency_effort_task web 2026-12-10d',   // shown in small print at the bottom of the start page
+    version: 'frequency_effort_task web 2026-12-10e',   // shown in small print at the bottom of the start page
 
     // ---- how much of the task ----
     practiceBlocks: 2,              // practice blocks (notes spread over the whole keyboard, feedback on every note)
@@ -271,7 +271,7 @@ const PT = (function () {
     cpRemBody: 'In this session the passage stays in one place, and the notes fall near its center. Every so often the ' +
       'WHOLE passage shifts to a new part of the keyboard -- from then on the notes come from around the new center.',
     obRemBody: 'In this session your partner\'s notes wander in small steps. Once in a while a single note strays far ' +
-      'away -- a one-off slip (shown in red in the example) -- and then the notes go back to wandering as before.',
+      'away -- a one-off slip -- and then the notes go back to wandering as before.',
     cpEventLabel: 'passage shifts', obEventLabel: 'stray note',
     // online-only screens
     clickToBegin: 'Click anywhere to begin.',
@@ -1157,12 +1157,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
   }
 
   /* "This is what it sounds like." and the fixed demonstration tune with lit keys (sim_soundsLike.m, sim_playMelody.m) */
-  async function playMelody(style, preSec) {
+  async function playMelody(style, preSec, plainStrays) {
     showPointer = false;
     screenName = 'melody';
     const m = PT.melody(style), o = S.melody;
     const head = T.soundsLike;
-    const eventColor = m.style === 'ODDBALL' ? A.strayColor : null;   // stray keys and the words "stray note" in red
+    // stray keys and the words "stray note" in red in the explainer; not in the reminder before a session (plainStrays)
+    const eventColor = m.style === 'ODDBALL' && !plainStrays ? A.strayColor : null;
     ensureAudio();
     let t = o.leadInSec;
     const notes = m.semi.map((s, i) => {
@@ -1475,7 +1476,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
     const style = run.order[sessionNum - 1], st = styleText(style);
     const specs = PT.mainSpecs(sessionNum, style);
     await titledPage(T.remTitle.replace('{desc}', st.desc), st.rem, st.sub);   // reminder: one text page, then the tune (no animation)
-    await playMelody(style, S.melody.reminderPreSec);
+    await playMelody(style, S.melody.reminderPreSec, true);
     await banner(style + ' BLOCK', 'Get ready for the next block.', S.blockBannerSec);
     for (let i = 0; i < specs.length; i++) {
       await playScale();
@@ -1585,7 +1586,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
     document.getElementById('durS1').textContent = '(about ' + sessMin + ' minutes)';
     document.getElementById('durS2').textContent = '(about ' + sessMin + ' minutes)';
     document.getElementById('versionLabel').textContent = 'Version ' + S.version.replace('frequency_effort_task web ', '') +
-      ': animation, then "This is what it sounds like."; stray notes shown in red.';
+      ': stray notes in red in the explanation after the practice, not in the reminder before a session.';
     if (params.get('id')) document.getElementById('idInput').value = params.get('id');
     const wanted = params.get('part');
     if (wanted) { const el = document.querySelector('input[name=part][value="' + wanted + '"]'); if (el) el.checked = true; }
