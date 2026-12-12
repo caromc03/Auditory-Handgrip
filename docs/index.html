@@ -99,7 +99,7 @@ const PT = (function () {
   // SETTINGS
   // ---------------------------------------------------------------------------------------------------
   const SETTINGS = {
-    version: 'frequency_effort_task web 2026-12-10e',   // shown in small print at the bottom of the start page
+    version: 'frequency_effort_task web 2026-12-11a',   // shown in small print at the bottom of the start page
 
     // ---- how much of the task ----
     practiceBlocks: 2,              // practice blocks (notes spread over the whole keyboard, feedback on every note)
@@ -152,6 +152,10 @@ const PT = (function () {
 
     // ---- response keyboard ----
     minKeysBeforeConfirm: 1,
+    maxKeysReproduce: 3,            // most keys that can be played while finding the partner's note. Every click on a key counts, also on the
+                                    // same key again; the last key played is the answer. 0 = no limit (the task before 2026-12-11).
+                                    // Address option: ?maxkeys=N
+    maxKeysPredict: 0,              // the same for the prediction; 0 = no limit
     startMode: 'random',            // where the pointer dot starts on every response screen: 'random' | 'center'
     startMarginKeys: 2,
     usePointerLock: true,           // true = the page hides the real cursor and draws its own dot, so the dot can start at a
@@ -216,8 +220,8 @@ const PT = (function () {
         'Your job: 1) find that note on your keyboard, and 2) predict which note your partner will play next.\n\n' +
         'Press SPACE to continue.',
       'Your keyboard runs from LOW on the left to HIGH on the right. Click a key to hear it.\n\n' +
-        'Click as many keys as you need to find the one that matches your partner\'s note, then press CONFIRM.\n\n' +
-        'You will use the same keyboard to predict the next note.\n\n' +
+        '{keysLine}\n\n' +
+        '{predKeysLine}\n\n' +
         'Press SPACE to continue.',
       'You earn points on every round.\n\n' +
         'The closer your key is to the note your partner played, the more points: the exact key earns the full point, ' +
@@ -228,6 +232,13 @@ const PT = (function () {
         'First, listen to the keys from low to high.\n\n' +
         'Press SPACE to begin.'
     ],
+    keysLineLimited: 'To find your partner\'s note you have {n} tries. Every key you play counts as one try, even if you play the same key again. ' +
+      'The last key you played is your answer. Press CONFIRM when you are happy with it; you do not have to use all {n} tries.',
+    keysLineUnlimited: 'Click as many keys as you need to find the one that matches your partner\'s note, then press CONFIRM.',
+    predKeysLineUnlimited: 'You will use the same keyboard to predict the next note; there the number of tries is not limited.',
+    predKeysLineSame: 'You will use the same keyboard to predict the next note.',
+    predKeysLineLimited: 'You will use the same keyboard to predict the next note; there you have {n} tries.',
+    triesLeft: 'Tries left: {n}', triesNone: 'No tries left. Press CONFIRM.',
     predLineSome: 'In the last {n} practice rounds you will also try the second part: predicting the next note.',
     predLineNone: 'The prediction part comes later, in the main sessions.',
     predictionPracticeTitle: 'One more thing to practice',
@@ -637,6 +648,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
   function numParam(name) { const v = parseFloat(params.get(name)); return Number.isFinite(v) ? v : null; }
   if (numParam('practice') !== null) S.practicePerBlock = Math.max(1, Math.round(numParam('practice')));
   if (numParam('trials') !== null) S.trialsPerSubblock = Math.max(4, Math.round(numParam('trials')));
+  if (numParam('maxkeys') !== null) S.maxKeysReproduce = Math.max(0, Math.round(numParam('maxkeys')));   // 0 = no limit on keys played
   if (params.get('lock') === '0') S.usePointerLock = false;
   const SPEED = Math.max(1, numParam('speed') || 1);       // testing only: shortens every wait; saved in the results
   const ORDER_PARAM = (params.get('order') || '').toUpperCase();   // CP or OB = which style is session 1
@@ -747,7 +759,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
     g.fillRect(W / 2 - arm, H / 2 - th, 2 * arm, 2 * th);
     g.fillRect(W / 2 - th, H / 2 - arm, 2 * th, 2 * arm);
   }
-  /* mergedTask_drawKeyboard.m. state: fillIdx, hoverIdx, markIdx, markColor, instruction, subLabel, confirm{show,enabled,hover}, statusText */
+  /* mergedTask_drawKeyboard.m. state: fillIdx, hoverIdx, markIdx, markColor, instruction, subLabel, counter, confirm{show,enabled,hover}, statusText */
   function drawKeyboard(state) {
     const st = state || {};
     fillBg(C.bg);
@@ -771,6 +783,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
     if (st.subLabel) {
       setFont(L.textSize); g.textAlign = 'center'; g.fillStyle = rgb(C.text);
       g.fillText(st.subLabel, W / 2, L.instructionY + Math.round(1.7 * L.textSize));
+    }
+    if (st.counter) {                                      // small line under the instruction: how many keys can still be played
+      setFont(Math.max(11, Math.round(0.8 * L.textSize))); g.textAlign = 'center'; g.fillStyle = rgb(C.text);
+      g.fillText(st.counter, W / 2, L.instructionY + Math.round(1.6 * L.textSize));
     }
     if (st.confirm && st.confirm.show) {
       const pen = st.confirm.hover && st.confirm.enabled ? L.hoverPx : L.outlinePx;
@@ -1274,7 +1290,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
   async function collectKeyResponse(mode, statusText) {
     const instruction = mode === 'PREDICT' ? T.predict : T.reproduce;
     const resp = { keyIdx: NaN, semi: NaN, clickTime: NaN, rt: NaN, windowOnset: NaN, firstKeyTime: NaN, firstKeyIdx: NaN,
-                   nKeysPlayed: 0, keysPlayed: [], startKeyIdx: NaN };
+                   nKeysPlayed: 0, keysPlayed: [], startKeyIdx: NaN, nBlocked: 0 };
+    // limit on the number of keys that can be played (0 = none); once it is reached, clicks on keys do nothing and the last key stays
+    const maxKeys = Math.max(0, Math.round((mode === 'PREDICT' ? S.maxKeysPredict : S.maxKeysReproduce) || 0));
+    const triesLeft = () => (maxKeys > 0 ? Math.max(0, maxKeys - resp.keysPlayed.length) : Infinity);
+    const counterText = () => (maxKeys > 0 ? (triesLeft() > 0 ? T.triesLeft.replace('{n}', triesLeft()) : T.triesNone) : '');
     if (pointer.locked) {                                  // the dot starts just below the keys, at a random key
       const m = Math.min(Math.max(Math.round(S.startMarginKeys), 0), Math.floor((P.nKeys - 1) / 2));
       const startKey = S.startMode === 'random' ? (1 + m) + PT.randi(P.nKeys - 2 * m) - 1 : Math.round((P.nKeys + 1) / 2);
@@ -1285,7 +1305,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
     let selected = NaN;
     const canConfirm = () => Number.isFinite(selected) && resp.keysPlayed.length >= S.minKeysBeforeConfirm;
     scene = () => {
-      drawKeyboard({ fillIdx: selected, hoverIdx: keyAt(pointer.x, pointer.y), instruction: instruction,
+      drawKeyboard({ fillIdx: selected, hoverIdx: triesLeft() > 0 ? keyAt(pointer.x, pointer.y) : NaN, instruction: instruction,
+                     counter: counterText(),
                      confirm: { show: true, enabled: canConfirm(), hover: inRect(pointer.x, pointer.y, L.confirmRect) },
                      statusText: statusText });
     };
@@ -1295,6 +1316,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
       const c = await nextClick();
       const k = keyAt(c.x, c.y);
       if (Number.isFinite(k)) {
+        if (triesLeft() <= 0) { resp.nBlocked++; continue; }   // no tries left: no sound, the answer stays the last key played
         selected = k;
         resp.keysPlayed.push(k);
         playKey(k, 'key', 0);
@@ -1418,6 +1440,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
         perceptualErrorSemi: fb.err, perceptualAbsErrorSemi: Math.abs(fb.err), correct: fb.correct,
         reportRT: rep.rt, reportFirstKeyIdx: rep.firstKeyIdx, reportFirstKeyTime: rel(rep.firstKeyTime),
         nKeysPlayedReport: rep.nKeysPlayed, keysPlayedReport: '[' + rep.keysPlayed.join(' ') + ']', reportStartKeyIdx: rep.startKeyIdx,
+        nBlockedKeyClicksReport: rep.nBlocked,
         predictedNextKeyIdx: pred ? pred.keyIdx : NaN, predictedNextSemi: pred ? pred.semi : NaN,
         predictionTargetKeyIdx: predTargetKey, predictionTargetSemi: predTargetSemi,
         predictionErrorSemi: predErr, predictionAbsErrorSemi: Math.abs(predErr),
@@ -1453,7 +1476,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
     const specs = PT.trainingSpecs();
     const nPred = Math.min(S.practicePerBlock, Math.max(0, Math.round(S.nPredictTrialsLastBlock)));
     const predLine = nPred > 0 ? T.predLineSome.replace('{n}', nPred) : T.predLineNone;
-    for (const page of T.introPages) await textPage(page.replace('{predLine}', predLine));
+    const nRep = S.maxKeysReproduce, nPre = S.maxKeysPredict;            // limits on keys played (0 = none)
+    const keysLine = nRep > 0 ? T.keysLineLimited.replace(/\{n\}/g, nRep) : T.keysLineUnlimited;
+    const predKeysLine = nPre > 0 ? T.predKeysLineLimited.replace(/\{n\}/g, nPre) : (nRep > 0 ? T.predKeysLineUnlimited : T.predKeysLineSame);
+    for (const page of T.introPages) {
+      await textPage(page.replace('{predLine}', predLine).replace('{keysLine}', keysLine).replace('{predKeysLine}', predKeysLine));
+    }
     for (let i = 0; i < specs.length; i++) {
       await banner('Practice block ' + specs[i].effortSubblockIndex, specs[i].nSoundTrials + ' sound trials', S.trainingBannerSec);
       await playScale();
@@ -1507,13 +1535,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
     'effortType', 'plannedSoundTrialIndex', 'globalPlayedSoundIndex', 'soundKeyIdx', 'soundSemi', 'soundHz', 'latentMeanSemi', 'latentMeanKeyIdx',
     'hazardTrue', 'isChangePoint', 'isOddball', 'modelTrialType', 'feedbackShown', 'predictionPlanned', 'predictionAsked',
     'perceptualReportKeyIdx', 'perceptualReportSemi', 'perceptualErrorSemi', 'perceptualAbsErrorSemi', 'correct', 'reportRT',
-    'reportFirstKeyIdx', 'reportFirstKeyTime', 'nKeysPlayedReport', 'keysPlayedReport', 'reportStartKeyIdx',
+    'reportFirstKeyIdx', 'reportFirstKeyTime', 'nKeysPlayedReport', 'keysPlayedReport', 'reportStartKeyIdx', 'nBlockedKeyClicksReport',
     'predictedNextKeyIdx', 'predictedNextSemi', 'predictionTargetKeyIdx', 'predictionTargetSemi', 'predictionErrorSemi', 'predictionAbsErrorSemi',
     'predictionRT', 'predictionFirstKeyIdx', 'nKeysPlayedPrediction', 'keysPlayedPrediction', 'predictionStartKeyIdx',
     'pointsReport', 'pointsPrediction', 'trialStart', 'soundOnset', 'reportWindowOnset', 'reportClickTime',
     'predictionWindowOnset', 'predictionClickTime', 'trialEnd', 'pausedDuringTrial'];
   const META_COLUMNS = ['id', 'part', 'styleSession1', 'styleSession2', 'startDateTime', 'taskVersion', 'pointerMode', 'testSpeed',
-    'screenW', 'screenH', 'layoutScale', 'audioSampleRate', 'audioOutputDelaySec', 'browser'];
+    'screenW', 'screenH', 'layoutScale', 'audioSampleRate', 'audioOutputDelaySec', 'maxKeysReproduce', 'browser'];
   function csvCell(v) {
     if (typeof v === 'boolean') return v ? '1' : '0';
     if (typeof v === 'number') return Number.isFinite(v) ? String(Math.round(v * 1e6) / 1e6) : 'NaN';
@@ -1531,7 +1559,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
     return { id: run.id, part: run.part, styleSession1: run.order[0], styleSession2: run.order[1], startDateTime: run.startISO,
              taskVersion: S.version, pointerMode: run.pointerMode, testSpeed: SPEED, screenW: run.screenW, screenH: run.screenH,
              layoutScale: run.layoutScale, audioSampleRate: actx ? actx.sampleRate : NaN, audioOutputDelaySec: outputDelay(),
-             browser: navigator.userAgent };
+             maxKeysReproduce: S.maxKeysReproduce, browser: navigator.userAgent };
   }
   function stamp(d) {
     const p = n => String(n).padStart(2, '0');
@@ -1586,7 +1614,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
     document.getElementById('durS1').textContent = '(about ' + sessMin + ' minutes)';
     document.getElementById('durS2').textContent = '(about ' + sessMin + ' minutes)';
     document.getElementById('versionLabel').textContent = 'Version ' + S.version.replace('frequency_effort_task web ', '') +
-      ': stray notes in red in the explanation after the practice, not in the reminder before a session.';
+      (S.maxKeysReproduce > 0 ? ': at most ' + S.maxKeysReproduce + ' keys can be played to find the note; the last key played is the answer.'
+                              : ': no limit on the keys played.');
     if (params.get('id')) document.getElementById('idInput').value = params.get('id');
     const wanted = params.get('part');
     if (wanted) { const el = document.querySelector('input[name=part][value="' + wanted + '"]'); if (el) el.checked = true; }
@@ -1654,7 +1683,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
   window.addEventListener('beforeunload', e => { if (running) { e.preventDefault(); e.returnValue = ''; } });   // "leave the page?" while the task runs
 
   // for automated checks only
-  window.__pitchTask = { run, pointer, layout: () => L, state: () => ({ running, paused, stopAsk, useLock, screen: screenName, waitingClick: !!clickWaiter, waitingSpace: !!spaceWaiter, rows: run.rows.length, finished: run.finished }) };
+  window.__pitchTask = { run, pointer, layout: () => L, state: () => ({ running, paused, stopAsk, useLock, screen: screenName, waitingClick: !!clickWaiter, waitingSpace: !!spaceWaiter, rows: run.rows.length, finished: run.finished }), lastRow: () => run.rows[run.rows.length - 1] || null };
 })();
 </script>
 </body>
