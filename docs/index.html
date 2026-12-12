@@ -99,7 +99,7 @@ const PT = (function () {
   // SETTINGS
   // ---------------------------------------------------------------------------------------------------
   const SETTINGS = {
-    version: 'frequency_effort_task web 2026-12-11a',   // shown in small print at the bottom of the start page
+    version: 'frequency_effort_task web 2026-12-11b',   // shown in small print at the bottom of the start page
 
     // ---- how much of the task ----
     practiceBlocks: 2,              // practice blocks (notes spread over the whole keyboard, feedback on every note)
@@ -235,8 +235,7 @@ const PT = (function () {
     keysLineLimited: 'To find your partner\'s note you have {n} tries. Every key you play counts as one try, even if you play the same key again. ' +
       'The last key you played is your answer. Press CONFIRM when you are happy with it; you do not have to use all {n} tries.',
     keysLineUnlimited: 'Click as many keys as you need to find the one that matches your partner\'s note, then press CONFIRM.',
-    predKeysLineUnlimited: 'You will use the same keyboard to predict the next note; there the number of tries is not limited.',
-    predKeysLineSame: 'You will use the same keyboard to predict the next note.',
+    predKeysLineSame: 'You will use the same keyboard to predict the next note.',     // nothing is said about tries for predicting
     predKeysLineLimited: 'You will use the same keyboard to predict the next note; there you have {n} tries.',
     triesLeft: 'Tries left: {n}', triesNone: 'No tries left. Press CONFIRM.',
     predLineSome: 'In the last {n} practice rounds you will also try the second part: predicting the next note.',
@@ -1478,7 +1477,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PT;   // l
     const predLine = nPred > 0 ? T.predLineSome.replace('{n}', nPred) : T.predLineNone;
     const nRep = S.maxKeysReproduce, nPre = S.maxKeysPredict;            // limits on keys played (0 = none)
     const keysLine = nRep > 0 ? T.keysLineLimited.replace(/\{n\}/g, nRep) : T.keysLineUnlimited;
-    const predKeysLine = nPre > 0 ? T.predKeysLineLimited.replace(/\{n\}/g, nPre) : (nRep > 0 ? T.predKeysLineUnlimited : T.predKeysLineSame);
+    const predKeysLine = nPre > 0 ? T.predKeysLineLimited.replace(/\{n\}/g, nPre) : T.predKeysLineSame;
     for (const page of T.introPages) {
       await textPage(page.replace('{predLine}', predLine).replace('{keysLine}', keysLine).replace('{predKeysLine}', predKeysLine));
     }
