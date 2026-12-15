@@ -18,8 +18,8 @@ elseif whichComp == 1
 end
 
 %% 1. Edit subjectID and sessionNum before each run 
-subjectID  = 'sub002';  % e.g. 'sub001'
-sessionNum = 0;         % 0 = training, 1 = first main session, 2 = second main session
+subjectID  = 'sub001';  % e.g. 'sub001'
+sessionNum = 1;         % 0 = training, 1 = first main session, 2 = second main session
 
 % Set paths and prefs for this subject & run 
 paths = auditory_paths(whichComp, subjectID, sessionNum);

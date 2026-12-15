@@ -6,13 +6,14 @@ function T = localization_byrun(paths, varargin)
 %               colour = effort, hollow marker = feedback trial
 %     Figure 2  binned view: median report per bin of the true location (bars = IQR) for all runs
 %               on one axis, and box plots of the signed error (report - true) per bin, grouped by run
-%     Figure 3  training run only: first vs second half (or block 1 vs 2), to see learning with feedback
-%   and prints shape tests per run: slope of report on true over the whole range, slopes in the
-%   left / centre / right thirds, the cubic term (negative = compressive = sigmoidal), the local
-%   slope at the centre and at the ends, the bias and the spread in the outer bins against the centre.
+%   and prints shape tests per run (training run also split first vs second half, or block 1 vs 2,
+%   to see learning with feedback -- stats only, not plotted): slope of report on true over the
+%   whole range, slopes in the left / centre / right thirds, the cubic term (negative = compressive
+%   = sigmoidal), the local slope at the centre and at the ends, the bias and the spread in the
+%   outer bins against the centre.
 %
-%   Sign convention: error = report - true (deg). At true = 90 a positive error is toward the centre,
-%   at true = 270 a negative error is toward the centre.
+%   Sign convention: error = report - true (deg). At true = -90 a positive error is toward the centre,
+%   at true = +90 a negative error is toward the centre.
 %   (analyze_auditory_perceptual_bias uses the opposite sign, true - reported.)
 %
 % Usage
@@ -22,11 +23,11 @@ function T = localization_byrun(paths, varargin)
 %                                          '.../sub002_grip_session1.mat', '.../sub002_grip_session2.mat'})
 %   T = localization_byrun(paths, 'binWidth', 30)
 % Output: table T (one row per run x bin), also written to <id>_localization_byrun_bins.csv and the
-% three figures as PNG in paths.results.behavior.
+% two figures as PNG in paths.results.behavior.
 
 %% ---------------- options (edit here) ----------------
 opt.binWidth  = 20;                 % deg; bins of the true location over opt.range
-opt.range     = [90 270];           % display angles used by the task
+opt.range     = [-90 90];           % display angles used by the task (0 = straight ahead, + = right)
 opt.minPerBin = 5;                  % bins with fewer trials are not drawn
 opt.excludeDoubleSqueeze = true;    % drop trials with nSoundsPlayed > 1 when that field exists
 opt.runTags     = {'training', 'session1', 'session2'};
@@ -87,10 +88,10 @@ for r = 1:numel(opt.runTags)
         nDbl = sum(dbl & keep);
         keep = keep & ~dbl;
     end
-    % angles stored as -90..90 instead of display angles 90..270
-    if any(keep) && all(abs(trueAng(keep)) <= 90.5) && all(abs(report(keep)) <= 90.5)
-        trueAng = trueAng + 180; report = report + 180;
-        fprintf('  %s: angles were in -90..90, shifted by +180 to the display convention\n', opt.runTags{r});
+    % angles stored as 90..270 (legacy display angles) instead of the -90..90 convention used here
+    if any(keep) && all(abs(trueAng(keep) - 180) <= 90.5) && all(abs(report(keep) - 180) <= 90.5)
+        trueAng = trueAng - 180; report = report - 180;
+        fprintf('  %s: angles were in 90..270, shifted by -180 to the -90..90 convention\n', opt.runTags{r});
     end
 
     if any(keep)
@@ -129,6 +130,8 @@ nR = numel(R);
 %% ---------------- bins ----------------
 edges = opt.range(1):opt.binWidth:opt.range(2);
 if edges(end) < opt.range(2), edges(end+1) = opt.range(2); end
+e3 = linspace(opt.range(1), opt.range(2), 4);   % third-of-range boundaries, used in the shape-test labels below
+thirdLbl = {sprintf('slope %g to %g', e3(1), e3(2)), sprintf('%g to %g', e3(2), e3(3)), sprintf('%g to %g', e3(3), e3(4))};
 T = table();
 for r = 1:nR
     Tb = local_binstats(R(r).trueAng, R(r).report, edges);
@@ -142,12 +145,13 @@ writetable(T, csvFile);
 
 %% ---------------- shape tests ----------------
 fprintf('\nShape tests, %s (report on true location; slope 1 = veridical, cubic b3 < 0 = compressed at the ends)\n', id);
-fprintf('%-10s %5s %12s %14s %14s %14s %18s %12s %10s %16s %16s\n', 'run', 'n', 'slope all', 'slope 90-150', '150-210', '210-270', ...
+fprintf('%-10s %5s %12s %14s %14s %14s %18s %12s %10s %16s %16s\n', 'run', 'n', 'slope all', thirdLbl{1}, thirdLbl{2}, thirdLbl{3}, ...
     'cubic b3 x1e5 [CI]', 'slope ctr', 'slope ends', 'bias outer L/R', 'IQR outer/centre');
 for r = 1:nR
     local_print_shape(R(r).tag, R(r).trueAng, R(r).report, T(T.run == R(r).tag, :), opt);
 end
-fprintf('(bias outer = median error in the outermost bin on each side; IQR outer = pooled outer bins, centre = bins within 30 deg of 180)\n');
+fprintf('(bias outer = median error in the outermost bin on each side; IQR outer = pooled outer bins, centre = bins within 30 deg of %g)\n', mean(opt.range));
+
 
 % feedback vs no feedback, where both exist
 for r = 1:nR
@@ -175,18 +179,18 @@ for r = 1:nR
     end
     axis([opt.range opt.range]); axis square; grid on; box on;
     xticks(opt.range(1):45:opt.range(2)); yticks(opt.range(1):45:opt.range(2));
-    xlabel('True location (deg)'); if r == 1, ylabel('Reported location (deg)'); end
-    title(sprintf('%s (%s), n = %d, feedback = %d', R(r).tag, R(r).env, numel(R(r).trueAng), sum(R(r).feedback)), 'Interpreter', 'none');
-    set(gca, 'FontSize', 12);
+    xlabel('True location (deg)', 'FontSize', 34); if r == 1, ylabel('Reported location (deg)', 'FontSize', 34); end
+    title(sprintf('%s (%s), n = %d, feedback = %d', R(r).tag, R(r).env, numel(R(r).trueAng), sum(R(r).feedback)), 'Interpreter', 'none', 'FontSize', 30);
+    set(gca, 'FontSize', 34);
     if r == nR
         h = gobjects(1, 3);
         h(1) = plot(nan, nan, 'o', 'MarkerFaceColor', col.low,  'MarkerEdgeColor', 'k');
         h(2) = plot(nan, nan, 'o', 'MarkerFaceColor', col.high, 'MarkerEdgeColor', 'k');
         h(3) = plot(nan, nan, 'o', 'MarkerFaceColor', 'none', 'MarkerEdgeColor', 'k', 'LineWidth', 1.4);
-        legend(h, {'LOW effort', 'HIGH effort', 'feedback trial'}, 'Location', 'southeast', 'FontSize', 10);
+        legend(h, {'LOW effort', 'HIGH effort', 'feedback trial'}, 'Location', 'southeast', 'FontSize', 26);
     end
 end
-sgtitle(sprintf('%s: localization by run', id), 'Interpreter', 'none');
+sgtitle(sprintf('%s: localization by run', id), 'Interpreter', 'none', 'FontSize', 30);
 saveas(f1, fullfile(outDir, sprintf('%s_localization_byrun_scatter.png', id)));
 
 %% ---------------- figure 2: bins ----------------
@@ -205,10 +209,10 @@ for r = 1:nR
 end
 axis([opt.range opt.range]); axis square; grid on; box on;
 xticks(edges); yticks(opt.range(1):45:opt.range(2));
-xlabel('True location, bin centre (deg)'); ylabel('Reported location: median, bars = IQR (deg)');
-title(sprintf('Binned response curve, %d deg bins (bins with n < %d hidden)', opt.binWidth, opt.minPerBin));
-legend(hh, runLabels, 'Location', 'northwest', 'FontSize', 11);
-set(gca, 'FontSize', 12);
+xlabel('True location, bin centre (deg)', 'FontSize', 34); ylabel('Reported location: median, bars = IQR (deg)', 'FontSize', 34);
+title(sprintf('Binned response curve, %d deg bins (bins with n < %d hidden)', opt.binWidth, opt.minPerBin), 'FontSize', 30);
+legend(hh, runLabels, 'Location', 'northwest', 'FontSize', 26);
+set(gca, 'FontSize', 34);
 
 subplot(1, 2, 2); hold on;
 binLabels = arrayfun(@(a, b) sprintf('%d-%d', a, b), edges(1:end-1), edges(2:end), 'UniformOutput', false);
@@ -216,8 +220,10 @@ allErr = []; allBin = []; allRun = strings(0, 1);
 for r = 1:nR
     bi = discretize(R(r).trueAng, edges);
     ok = isfinite(bi);
-    allErr = [allErr; R(r).err(ok)]; allBin = [allBin; bi(ok)]; %#ok<AGROW>
-    allRun = [allRun; repmat(R(r).tag, sum(ok), 1)]; %#ok<AGROW>
+    cnts = accumarray(bi(ok), 1, [numel(edges) - 1, 1]);
+    keep = ok; keep(ok) = cnts(bi(ok)) >= opt.minPerBin;   % same n < minPerBin filter as the left panel
+    allErr = [allErr; R(r).err(keep)]; allBin = [allBin; bi(keep)]; %#ok<AGROW>
+    allRun = [allRun; repmat(R(r).tag, sum(keep), 1)]; %#ok<AGROW>
 end
 drawn = false;
 try
@@ -225,7 +231,7 @@ try
     cg = categorical(cellstr(allRun), cellstr([R.tag]));
     boxchart(xg, allErr, 'GroupByColor', cg);
     colororder(gca, runColors);
-    legend(runLabels, 'Location', 'northeast', 'FontSize', 11);
+    legend(runLabels, 'Location', 'northeast', 'FontSize', 26);
     drawn = true;
 catch
 end
@@ -237,16 +243,17 @@ if ~drawn   % fallback for older MATLAB: median with IQR bars, runs offset
             'o', 'Color', runColors(r, :), 'MarkerFaceColor', runColors(r, :), 'LineWidth', 1.6, 'CapSize', 5);
     end
     xticks(T.binCenter(1:numel(binLabels))); xticklabels(binLabels); xlim(opt.range);
-    legend(runLabels, 'Location', 'northeast', 'FontSize', 11);
+    legend(runLabels, 'Location', 'northeast', 'FontSize', 26);
 end
 yline(0, 'k--', 'LineWidth', 1.2);
-xlabel('True location bin (deg)'); ylabel('Report - true (deg); box = IQR, line = median');
-title('Signed error per bin: toward the centre is positive at 90, negative at 270');
-grid on; box on; set(gca, 'FontSize', 12);
-sgtitle(sprintf('%s: binned localization', id), 'Interpreter', 'none');
+xlabel('True location bin (deg)', 'FontSize', 34); ylabel('Report - true (deg); box = IQR, line = median', 'FontSize', 34);
+title(sprintf('Signed error per bin (n < %d hidden): toward the centre is positive at %g, negative at %g', opt.minPerBin, opt.range(1), opt.range(2)), 'FontSize', 30);
+grid on; box on; set(gca, 'FontSize', 34);
+sgtitle(sprintf('%s: binned localization', id), 'Interpreter', 'none', 'FontSize', 30);
 saveas(f2, fullfile(outDir, sprintf('%s_localization_byrun_bins.png', id)));
 
-%% ---------------- figure 3: training, first vs second half ----------------
+%% ---------------- training, first vs second half: stats only, not plotted ----------------
+% Figure 3 (training_halves scatter + binned-by-half plot) was removed: not informative.
 it = find([R.tag] == "training", 1);
 if ~isempty(it) && numel(R(it).trueAng) >= 2 * opt.minPerBin
     tr = R(it);
@@ -256,41 +263,18 @@ if ~isempty(it) && numel(R(it).trueAng) >= 2 * opt.minPerBin
     else
         first = tr.order <= median(tr.order); labels = {'first half', 'second half'};
     end
-    halfCol = [0.55 0.55 0.55; 0.10 0.10 0.10];
-    f3 = figure('Position', [60 60 1050 520], 'Color', 'w');
-    subplot(1, 2, 1); hold on;
-    plot(opt.range, opt.range, 'k--', 'LineWidth', 1.2);
-    plot(tr.trueAng(first),  tr.report(first),  'o', 'MarkerSize', 6, 'MarkerFaceColor', 'none', 'MarkerEdgeColor', halfCol(1, :), 'LineWidth', 1.3);
-    plot(tr.trueAng(~first), tr.report(~first), 'o', 'MarkerSize', 6, 'MarkerFaceColor', halfCol(2, :), 'MarkerEdgeColor', 'k');
-    axis([opt.range opt.range]); axis square; grid on; box on;
-    xticks(opt.range(1):45:opt.range(2)); yticks(opt.range(1):45:opt.range(2));
-    xlabel('True location (deg)'); ylabel('Reported location (deg)');
-    legend({'identity', sprintf('%s (n=%d)', labels{1}, sum(first)), sprintf('%s (n=%d)', labels{2}, sum(~first))}, 'Location', 'northwest', 'FontSize', 10);
-    title('Training run: learning with feedback'); set(gca, 'FontSize', 12);
-
-    subplot(1, 2, 2); hold on;
-    plot(opt.range, opt.range, 'k--', 'LineWidth', 1.2);
     fprintf('\nTraining run split (%s vs %s):\n', labels{1}, labels{2});
-    fprintf('%-10s %5s %12s %14s %14s %14s %18s %12s %10s %16s %16s\n', 'half', 'n', 'slope all', 'slope 90-150', '150-210', '210-270', ...
+    fprintf('%-10s %5s %12s %14s %14s %14s %18s %12s %10s %16s %16s\n', 'half', 'n', 'slope all', thirdLbl{1}, thirdLbl{2}, thirdLbl{3}, ...
         'cubic b3 x1e5 [CI]', 'slope ctr', 'slope ends', 'bias outer L/R', 'IQR outer/centre');
     for h = 1:2
         if h == 1, m = first; else, m = ~first; end
         Tb = local_binstats(tr.trueAng(m), tr.report(m), edges);
-        rows = Tb.n >= opt.minPerBin;
-        errorbar(Tb.binCenter(rows), Tb.medReport(rows), Tb.medReport(rows) - Tb.q25Report(rows), Tb.q75Report(rows) - Tb.medReport(rows), ...
-            '-o', 'Color', halfCol(h, :), 'MarkerFaceColor', halfCol(h, :), 'LineWidth', 1.8, 'CapSize', 6);
         local_print_shape(string(labels{h}), tr.trueAng(m), tr.report(m), Tb, opt);
     end
-    axis([opt.range opt.range]); axis square; grid on; box on; xticks(edges);
-    xlabel('True location, bin centre (deg)'); ylabel('Reported location: median, bars = IQR (deg)');
-    legend({'identity', labels{1}, labels{2}}, 'Location', 'northwest', 'FontSize', 10);
-    title('Binned, by half'); set(gca, 'FontSize', 12);
-    sgtitle(sprintf('%s: training run', id), 'Interpreter', 'none');
-    saveas(f3, fullfile(outDir, sprintf('%s_localization_training_halves.png', id)));
 end
 
-fprintf('\nSaved to %s:\n  %s_localization_byrun_scatter.png\n  %s_localization_byrun_bins.png\n  %s_localization_training_halves.png (if a training run was found)\n  %s_localization_byrun_bins.csv\n', ...
-    outDir, id, id, id, id);
+fprintf('\nSaved to %s:\n  %s_localization_byrun_scatter.png\n  %s_localization_byrun_bins.png\n  %s_localization_byrun_bins.csv\n', ...
+    outDir, id, id, id);
 end
 
 
@@ -564,7 +548,7 @@ err = y - x; bi = discretize(x, [Tb.binLo; Tb.binHi(end)]);
 if ~isempty(iL) && ~isempty(iR)
     mOut = bi == iL | bi == iR; if sum(mOut) >= 4, iqrOuter = iqr(err(mOut)); end
 end
-mCtr = abs(x - 180) <= 30; if sum(mCtr) >= 4, iqrCentre = iqr(err(mCtr)); end
+mCtr = abs(x - mean(opt.range)) <= 30; if sum(mCtr) >= 4, iqrCentre = iqr(err(mCtr)); end
 fprintf('%-10s %5d %12s %14s %14s %14s %18s %12s %10s %16s %16s\n', label, sh.n, ...
     sprintf('%.2f', sh.slopeAll(1)), sprintf('%.2f', sh.slopeThirds(1, 1)), sprintf('%.2f', sh.slopeThirds(2, 1)), sprintf('%.2f', sh.slopeThirds(3, 1)), ...
     sprintf('%.1f [%.1f,%.1f]', sh.b3(1) * 1e5, sh.b3(2) * 1e5, sh.b3(3) * 1e5), sprintf('%.2f', sh.slopeCentre), sprintf('%.2f', sh.slopeEnds), ...
@@ -580,11 +564,12 @@ for k = 1:3
     if sum(m) >= 5, [b, bint] = local_reg(y(m), x(m)); sh.slopeThirds(k, :) = [b(2) bint(2, :)]; end
 end
 if numel(x) >= 8
-    xc = x(:) - 180; yc = y(:) - 180;
+    centre = mean(opt.range); halfWidth = diff(opt.range) / 2;
+    xc = x(:) - centre; yc = y(:) - centre;
     [b, bint] = regress(yc, [ones(numel(xc), 1), xc, xc.^3]);
     sh.b3 = [b(3) bint(3, :)];
     sh.slopeCentre = b(2);
-    sh.slopeEnds   = b(2) + 3 * b(3) * 90^2;   % local slope of the cubic at true = 90 and 270
+    sh.slopeEnds   = b(2) + 3 * b(3) * halfWidth^2;   % local slope of the cubic at the two ends of opt.range
 end
 end
 

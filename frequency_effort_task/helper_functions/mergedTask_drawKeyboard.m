@@ -11,6 +11,7 @@ function mergedTask_drawKeyboard(window, prefs, layout, state)
 %   .markColor     [r g b] for .markIdx (default prefs.fdbk.correctArc)
 %   .markPx        outline width for .markIdx (default prefs.fdbk.trueOutlinePx)
 %   .instruction   text drawn at layout.instructionY (default '')
+%   .counter       small line under the instruction, e.g. 'Tries left: 2' (default '' = not drawn)
 %   .labels        true (default) = draw LOW / HIGH under the ends of the keyboard
 %   .confirm       struct('show', false, 'enabled', false, 'hover', false)
 %   .statusText    bottom-left subtle status line (default '')
@@ -32,6 +33,7 @@ markIdx = local_field(state, 'markIdx', []);
 markColor = local_field(state, 'markColor', prefs.fdbk.correctArc);
 markPx = local_field(state, 'markPx', max(2, round(prefs.fdbk.trueOutlinePx * layout.scale)));
 instruction = local_field(state, 'instruction', '');
+counter = local_field(state, 'counter', '');
 drawLabels = local_field(state, 'labels', true);
 confirm = local_field(state, 'confirm', struct('show', false, 'enabled', false, 'hover', false));
 statusText = local_field(state, 'statusText', '');
@@ -68,6 +70,13 @@ end
 if ~isempty(instruction)
     Screen('TextSize', win, layout.textSize);
     DrawFormattedText(win, instruction, 'center', layout.instructionY, prefs.txtColor);
+end
+
+% Tries line under the instruction (same place and size as in the online version: 1.6 text heights
+% below the top of the instruction, 0.8 x its size, normal text colour)
+if ~isempty(counter)
+    Screen('TextSize', win, max(11, round(0.8 * layout.textSize)));
+    DrawFormattedText(win, counter, 'center', layout.instructionY + round(1.6 * layout.textSize), prefs.txtColor);
 end
 
 % CONFIRM button: outline in the key colour, thicker when hovered; the text is dimmed until a key

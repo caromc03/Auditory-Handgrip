@@ -27,6 +27,7 @@ paths.preprocFolder  = fullfile(paths.analysisFolder, 'preproc');
 addpath(genpath(paths.rootFolder));
 paths.subjectID = subjectID;
 paths.runTags   = {'training', 'session1', 'session2'};   
+paths.calibrationResult = fullfile(paths.dataFolder , subjectID, sprintf('%s_sonicom_calibration_result.mat', subjectID));
 
 %% Per-session source files (written by task; read-only)
 paths.gripSession1   = fullfile(paths.rawBehavior, [subjectID '_grip_session1.mat']);
@@ -34,9 +35,10 @@ paths.gripSession2   = fullfile(paths.rawBehavior, [subjectID '_grip_session2.ma
 paths.eyeAscSession1 = fullfile(paths.rawPupil, [subjectID '_eye_session1.asc']);
 paths.eyeAscSession2 = fullfile(paths.rawPupil, [subjectID '_eye_session2.asc']);
 
-%% Raw pupil CSVs (output of convert_eyelink_asc.py)
-paths.pupilCsvSession1 = fullfile(paths.preprocFolder, [subjectID '_session1.csv']);
-paths.pupilCsvSession2 = fullfile(paths.preprocFolder, [subjectID '_session2.csv']);
+%% Raw pupil CSVs (output of convert_eyelink_asc.py; written next to the source .asc in rawPupil,
+%% not duplicated into preprocFolder)
+paths.pupilCsvSession1 = fullfile(paths.rawPupil, [subjectID '_session1.csv']);
+paths.pupilCsvSession2 = fullfile(paths.rawPupil, [subjectID '_session2.csv']);
 
 %% Cleaned pupil (output of eyecleaning_handgrip, per session)
 paths.pupilCsvCleanSession1 = fullfile(paths.preprocFolder, [subjectID '_pupil_cleaned_session1.csv']);
@@ -52,7 +54,7 @@ paths.triggerAlignmentSession2 = fullfile(paths.preprocFolder, [subjectID '_trig
 % Not part of the merged behavioral file. 
 paths.training.gripMat        = fullfile(paths.rawBehavior,    [subjectID '_grip_training.mat']);
 paths.training.eyeAsc         = fullfile(paths.rawPupil,       [subjectID '_eye_training.asc']);
-paths.training.pupilCsvRaw    = fullfile(paths.preprocFolder, [subjectID '_training.csv']);
+paths.training.pupilCsvRaw    = fullfile(paths.rawPupil,      [subjectID '_training.csv']);
 paths.training.pupilCsvClean  = fullfile(paths.preprocFolder, [subjectID '_pupil_cleaned_training.csv']);
 paths.training.pupilMatClean  = fullfile(paths.preprocFolder, [subjectID '_pupil_cleaned_training.mat']);
 paths.training.triggerAlignMat = fullfile(paths.preprocFolder, [subjectID '_trigger_alignment_training.mat']);
@@ -91,8 +93,20 @@ paths.results.groupPupil = fullfile(paths.rootFolder, 'analysis', 'group', 'pupi
 % EEG figures
 paths.results.erp    = fullfile(paths.analysisFolder, 'ERP');
 
+%% Pitch task pilots (behavior only; online CSV or lab .mat) -- used by master_pitch_behavior
+% One folder per participant, named P001, P002, ...: data/pitch_pilot/P001/behavior/ holds that
+% person's results file(s) with their original names (online: *.csv; lab: *_grip_training.mat,
+% *_grip_session1.mat, *_grip_session2.mat). Call effort_auditory_paths('P001') for these.
+paths.pitch.label           = subjectID;
+paths.pitch.pilotData       = fullfile(paths.dataFolder, 'pitch_pilot');
+paths.pitch.rawBehavior     = fullfile(paths.pitch.pilotData, subjectID, 'behavior');
+paths.pitch.resultsRoot     = fullfile(paths.rootFolder, 'analysis', 'pitch_pilot');
+paths.pitch.results         = fullfile(paths.pitch.resultsRoot, subjectID, 'behavior');
+paths.pitch.groupResults    = fullfile(paths.pitch.resultsRoot, 'group', 'behavior');
+paths.pitch.allParticipants = {};   % {} = every participant folder found in data/pitch_pilot
+
 %% Subject list for group-average analysis
-paths.allSubjects = {'sub001', 'sub002', 'sub003', 'sub004'};
+paths.allSubjects = {'sub001', 'sub002', 'sub003', 'sub004', 'sub005', 'sub006', 'sub007'}; % 6 still needs EEG preprocessing 
 
 %% Convenience arrays -- index by MAIN session number (1 or 2) in loops
 paths.gripMat         = { paths.gripSession1,             paths.gripSession2            };

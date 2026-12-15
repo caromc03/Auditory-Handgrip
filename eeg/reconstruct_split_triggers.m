@@ -96,6 +96,7 @@ cid = cumsum([true; diff(lat) > opt.tol]);
 nC  = max(cid);
 codeRec = nan(nC,1);
 latRec  = nan(nC,1);
+highNibble = nan(nC,1);   % the wire that must stay 0-7 (R, or S if swapped); >7 cannot be a real task code
 for c = 1:nC
     sel = (cid == c);
     s = val(sel & kind == "S");
@@ -104,12 +105,21 @@ for c = 1:nC
     if ~isempty(s), sv = s(1); end
     if ~isempty(r), rv = r(1); end
     if opt.swap
-        codeRec(c) = 16*sv + rv;
+        codeRec(c) = 16*sv + rv; highNibble(c) = sv;
     else
-        codeRec(c) = 16*rv + sv;
+        codeRec(c) = 16*rv + sv; highNibble(c) = rv;
     end
     latRec(c) = min(lat(sel));
 end
+
+% a high nibble > 7 is impossible for a real task code (see header); drop it as electrical noise
+% (e.g. a stray pulse between runs) rather than let it silently shift every later trigger by one
+noiseCluster = highNibble > 7;
+if any(noiseCluster) && opt.verbose
+    fprintf('[reconstruct] dropped %d cluster(s) with high nibble > 7 (code %s): not a valid task code, treated as noise.\n', ...
+        sum(noiseCluster), mat2str(codeRec(noiseCluster)'));
+end
+codeRec(noiseCluster) = []; latRec(noiseCluster) = []; nC = numel(codeRec);
 recon = struct('code', codeRec, 'latency', latRec);
 
 % ---- optional validation against the task log ---------------------------

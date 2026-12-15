@@ -115,7 +115,13 @@ right_pupil(blinkAny) = NaN;
 [right_pupil, interpR, lostR] = local_fill_blinks(right_pupil, lostR);
 
 % 5. two-eye average: NaN by arithmetic wherever either eye is lost
-mean_pupil = (left_pupil + right_pupil) / 2;
+if strcmp(paths.subjectID, 'sub005')
+    % sub005 only: left eye was never tracked (EyeLink technical issue, not real tracking loss), which
+    % would otherwise make mean_pupil NaN for the entire run. Fall back to whichever eye has data.
+    mean_pupil = mean([left_pupil, right_pupil], 2, 'omitnan');
+else
+    mean_pupil = (left_pupil + right_pupil) / 2;
+end
 
 %% --------- QC ---------
 qcL = local_eye_stats(missL, interpL, lostL, gapsL, time, histEdgesMs);

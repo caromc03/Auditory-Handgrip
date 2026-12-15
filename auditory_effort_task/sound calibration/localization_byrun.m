@@ -198,7 +198,7 @@ end
 if height(D) > 0, writetable(D, fullfile(outDir, sprintf('%s_localization_dprime.csv', id))); end
 
 %% ---------------- figure 1: scatter per run ----------------
-f1 = figure('Position', [60 60 480*nR 540], 'Color', 'w');
+f1 = figure('Position', [60 60 600*nR 780], 'Color', 'w', 'Visible', 'off');
 for r = 1:nR
     subplot(1, nR, r); hold on;
     plot(opt.range, opt.range, 'k--', 'LineWidth', 1.2);
@@ -212,22 +212,25 @@ for r = 1:nR
     end
     axis([opt.range opt.range]); axis square; grid on; box on;
     xticks(opt.range(1):45:opt.range(2)); yticks(opt.range(1):45:opt.range(2));
-    xlabel('True location (deg)'); if r == 1, ylabel('Reported location (deg)'); end
-    title(sprintf('%s (%s), n = %d, feedback = %d', R(r).tag, R(r).env, numel(R(r).trueAng), sum(R(r).feedback)), 'Interpreter', 'none');
-    set(gca, 'FontSize', 12);
+    xlabel('True location (deg)', 'FontSize', 20); if r == 1, ylabel('Reported location (deg)', 'FontSize', 20); end
+    title(sprintf('%s (%s), n = %d, feedback = %d', R(r).tag, R(r).env, numel(R(r).trueAng), sum(R(r).feedback)), 'Interpreter', 'none', 'FontSize', 22);
+    set(gca, 'FontSize', 20);
     if r == nR
         h = gobjects(1, 3);
         h(1) = plot(nan, nan, 'o', 'MarkerFaceColor', col.low,  'MarkerEdgeColor', 'k');
         h(2) = plot(nan, nan, 'o', 'MarkerFaceColor', col.high, 'MarkerEdgeColor', 'k');
         h(3) = plot(nan, nan, 'o', 'MarkerFaceColor', 'none', 'MarkerEdgeColor', 'k', 'LineWidth', 1.4);
-        legend(h, {'LOW effort', 'HIGH effort', 'feedback trial'}, 'Location', 'southeast', 'FontSize', 10);
+        legend(h, {'LOW effort', 'HIGH effort', 'feedback trial'}, 'Location', 'southeast', 'FontSize', 16);
     end
 end
-sgtitle(sprintf('%s: localization by run', id), 'Interpreter', 'none');
+sgtitle(sprintf('%s: localization by run', id), 'Interpreter', 'none', 'FontSize', 22);
+local_add_title_gap(f1, 70);
+set(f1, 'PaperPositionMode', 'auto');
+drawnow;
 saveas(f1, fullfile(outDir, sprintf('%s_localization_byrun_scatter.png', id)));
 
 %% ---------------- figure 2: bins ----------------
-f2 = figure('Position', [60 60 1450 620], 'Color', 'w');
+f2 = figure('Position', [60 60 2000 1150], 'Color', 'w', 'Visible', 'off');
 runLabels = arrayfun(@(r) sprintf('%s (%s)', R(r).tag, R(r).env), 1:nR, 'UniformOutput', false);
 runColors = cell2mat(arrayfun(@(r) local_env_color(R(r).env, r), (1:nR)', 'UniformOutput', false));
 
@@ -242,10 +245,10 @@ for r = 1:nR
 end
 axis([opt.range opt.range]); axis square; grid on; box on;
 xticks(edges); yticks(opt.range(1):45:opt.range(2));
-xlabel('True location, bin centre (deg)'); ylabel('Reported location: median, bars = IQR (deg)');
-title(sprintf('Binned response curve, %d deg bins (bins with n < %d hidden)', opt.binWidth, opt.minPerBin));
-legend(hh, runLabels, 'Location', 'northwest', 'FontSize', 11);
-set(gca, 'FontSize', 12);
+xlabel('True location, bin centre (deg)', 'FontSize', 23); ylabel('Reported location: median, bars = IQR (deg)', 'FontSize', 23);
+title('Binned response', 'FontSize', 22);
+legend(hh, runLabels, 'Location', 'northwest', 'FontSize', 16);
+set(gca, 'FontSize', 23);
 
 subplot(1, 2, 2); hold on;
 binLabels = arrayfun(@(a, b) sprintf('%d-%d', a, b), edges(1:end-1), edges(2:end), 'UniformOutput', false);
@@ -262,7 +265,7 @@ try
     cg = categorical(cellstr(allRun), cellstr([R.tag]));
     boxchart(xg, allErr, 'GroupByColor', cg);
     colororder(gca, runColors);
-    legend(runLabels, 'Location', 'northeast', 'FontSize', 11);
+    legend(runLabels, 'Location', 'northeast', 'FontSize', 16);
     drawn = true;
 catch
 end
@@ -274,13 +277,16 @@ if ~drawn   % fallback for older MATLAB: median with IQR bars, runs offset
             'o', 'Color', runColors(r, :), 'MarkerFaceColor', runColors(r, :), 'LineWidth', 1.6, 'CapSize', 5);
     end
     xticks(T.binCenter(1:numel(binLabels))); xticklabels(binLabels); xlim(opt.range);
-    legend(runLabels, 'Location', 'northeast', 'FontSize', 11);
+    legend(runLabels, 'Location', 'northeast', 'FontSize', 16);
 end
 yline(0, 'k--', 'LineWidth', 1.2);
-xlabel('True location bin (deg)'); ylabel('Report - true (deg); box = IQR, line = median');
-title('Signed error per bin: toward the centre is positive at 90, negative at 270');
-grid on; box on; set(gca, 'FontSize', 12);
-sgtitle(sprintf('%s: binned localization', id), 'Interpreter', 'none');
+xlabel('True location bin (deg)', 'FontSize', 23); ylabel('Report - true (deg); box = IQR, line = median', 'FontSize', 23);
+title('Signed error per bin: toward the centre is positive at 90, negative at 270', 'FontSize', 22);
+grid on; box on; set(gca, 'FontSize', 23);
+sgtitle(sprintf('%s: binned localization', id), 'Interpreter', 'none', 'FontSize', 22);
+local_add_title_gap(f2, 100);
+set(f2, 'PaperPositionMode', 'auto');
+drawnow;
 saveas(f2, fullfile(outDir, sprintf('%s_localization_byrun_bins.png', id)));
 
 %% ---------------- figure 3: training, first vs second half ----------------
@@ -294,16 +300,16 @@ if ~isempty(it) && numel(R(it).trueAng) >= 2 * opt.minPerBin
         first = tr.order <= median(tr.order); labels = {'first half', 'second half'};
     end
     halfCol = [0.55 0.55 0.55; 0.10 0.10 0.10];
-    f3 = figure('Position', [60 60 1050 520], 'Color', 'w');
+    f3 = figure('Position', [60 60 1300 780], 'Color', 'w', 'Visible', 'off');
     subplot(1, 2, 1); hold on;
     plot(opt.range, opt.range, 'k--', 'LineWidth', 1.2);
     plot(tr.trueAng(first),  tr.report(first),  'o', 'MarkerSize', 6, 'MarkerFaceColor', 'none', 'MarkerEdgeColor', halfCol(1, :), 'LineWidth', 1.3);
     plot(tr.trueAng(~first), tr.report(~first), 'o', 'MarkerSize', 6, 'MarkerFaceColor', halfCol(2, :), 'MarkerEdgeColor', 'k');
     axis([opt.range opt.range]); axis square; grid on; box on;
     xticks(opt.range(1):45:opt.range(2)); yticks(opt.range(1):45:opt.range(2));
-    xlabel('True location (deg)'); ylabel('Reported location (deg)');
-    legend({'identity', sprintf('%s (n=%d)', labels{1}, sum(first)), sprintf('%s (n=%d)', labels{2}, sum(~first))}, 'Location', 'northwest', 'FontSize', 10);
-    title('Training run: learning with feedback'); set(gca, 'FontSize', 12);
+    xlabel('True location (deg)', 'FontSize', 20); ylabel('Reported location (deg)', 'FontSize', 20);
+    legend({'identity', sprintf('%s (n=%d)', labels{1}, sum(first)), sprintf('%s (n=%d)', labels{2}, sum(~first))}, 'Location', 'northwest', 'FontSize', 16);
+    title('Training run: learning with feedback', 'FontSize', 22); set(gca, 'FontSize', 20);
 
     subplot(1, 2, 2); hold on;
     plot(opt.range, opt.range, 'k--', 'LineWidth', 1.2);
@@ -319,10 +325,13 @@ if ~isempty(it) && numel(R(it).trueAng) >= 2 * opt.minPerBin
         local_print_shape(string(labels{h}), tr.trueAng(m), tr.report(m), Tb, opt);
     end
     axis([opt.range opt.range]); axis square; grid on; box on; xticks(edges);
-    xlabel('True location, bin centre (deg)'); ylabel('Reported location: median, bars = IQR (deg)');
-    legend({'identity', labels{1}, labels{2}}, 'Location', 'northwest', 'FontSize', 10);
-    title('Binned, by half'); set(gca, 'FontSize', 12);
-    sgtitle(sprintf('%s: training run', id), 'Interpreter', 'none');
+    xlabel('True location, bin centre (deg)', 'FontSize', 20); ylabel('Reported location: median, bars = IQR (deg)', 'FontSize', 20);
+    legend({'identity', labels{1}, labels{2}}, 'Location', 'northwest', 'FontSize', 16);
+    title('Binned, by half', 'FontSize', 22); set(gca, 'FontSize', 20);
+    sgtitle(sprintf('%s: training run', id), 'Interpreter', 'none', 'FontSize', 22);
+    local_add_title_gap(f3, 70);
+    set(f3, 'PaperPositionMode', 'auto');
+    drawnow;
     saveas(f3, fullfile(outDir, sprintf('%s_localization_training_halves.png', id)));
 end
 
@@ -661,5 +670,16 @@ switch env
     otherwise
         base = [0.45 0.45 0.45; 0.85 0.45 0.10; 0.50 0.20 0.60; 0.1 0.5 0.6];
         c = base(min(r, size(base, 1)), :);
+end
+end
+
+function local_add_title_gap(fig, gapPx)
+% leaves a little headroom between sgtitle and the subplots: moves every axes' top down by the same
+% fixed number of pixels (bottom unchanged), so panels of different heights still line up.
+figPos = get(fig, 'Position');
+gapNorm = gapPx / figPos(4);
+for a = findall(fig, 'Type', 'axes')'
+    p = a.Position;
+    a.Position = [p(1) p(2) p(3) max(p(4) - gapNorm, 0.05)];
 end
 end
