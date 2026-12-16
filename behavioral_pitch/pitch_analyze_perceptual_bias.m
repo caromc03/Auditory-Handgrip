@@ -20,7 +20,10 @@ function S = pitch_analyze_perceptual_bias(paths, B, opts)
 % the note) therefore also gets a positive slope, with no real pull: a test file made by clicking
 % random keys gives about 0.3 on ordinary rounds. For accurate answers this plays no role (in the
 % first two pilots the ordinary-round slopes stay the same when the position of the note on the
-% keyboard is taken into account). Check the accuracy figure before reading this one.
+% keyboard is taken into account). Check the accuracy figure before reading this one. The slopes
+% figure also shows, as an open diamond, the slope with the note's position on the keyboard in the
+% fit (pitch_fit_slope_adjusted): where the diamond sits close to the dot, the pull is not explained
+% by answers that are off for another reason.
 %
 % Figure 1  <label>_pitch_perceptual_bias.png          the rounds and the fitted lines
 % Figure 2  <label>_pitch_perceptual_bias_slopes.png   the slopes with their 95% intervals
@@ -57,7 +60,7 @@ for r = 1:2
         plot(ax, [-xlimAll xlimAll], [0 0], ':', 'Color', [0.55 0.55 0.55], 'LineWidth', 1);
         plot(ax, [0 0], [-ylimRow ylimRow], ':', 'Color', [0.55 0.55 0.55], 'LineWidth', 1);
         sels = {pm & ~P.isSurprise, pm & P.isSurprise};
-        cols = {st.normal, st.surprise};
+        cols = {st.normal, st.surpriseColors{s}};
         names = {'ordinary rounds', st.surpriseNames{s}};
         for k = 1:2
             x = P.predictionError(sels{k}); y = ys{r}(sels{k});
@@ -81,8 +84,8 @@ for r = 1:2
         if r == 1, title(ax, st.styleNames{s}, 'FontSize', st.fontTitle, 'FontWeight', 'normal', 'Color', st.styleColors{s}); end
     end
 end
-entries = {{'dot', st.normal, 'ordinary rounds'}, {'dot', st.surprise, 'shift (changepoint) or stray (oddball) rounds'}, ...
-           {'line', st.both, 'fitted line'}};
+entries = {{'dot', st.normal, 'ordinary rounds'}, {'dot', st.cp, 'shift rounds'}, {'dot', st.ob, 'stray rounds'}, ...
+           {'dot', st.surprise, 'shift / stray rounds, both styles'}, {'line', st.both, 'fitted line'}};
 pitch_legend_row(fig, [0.065 0.005 0.92 0.075], entries, ...
     'Line tilting upward = answer pulled toward the prediction (slope 0 = no pull, 1 = answer on the prediction). Brackets: 95% interval. Bigger dot = more rounds.', st.font - 1);
 pitch_save_figure(fig, paths.pitch.results, [B.label '_pitch_perceptual_bias'], opts);
@@ -92,6 +95,7 @@ fig = pitch_new_figure(1150, 560, opts);
 pitch_figure_title(fig, sprintf('%s (%s) | Pull of the answer toward the prediction', B.label, B.condition));
 area = [0.085 0.225 0.985 0.835];
 which = {'biasFinal', 'biasFirst'};
+whichPos = {'biasFinalPos', 'biasFirstPos'};
 panelNames = {'Final answer', 'First key played'};
 vals = [];
 for r = 1:2
@@ -112,12 +116,16 @@ for r = 1:2
     plot(ax, [0.4 3.6], [0 0], '-', 'Color', [0.6 0.6 0.6], 'LineWidth', 1);
     for s = 1:3
         for k = 1:2
-            kind = 'normal'; col = st.normal; dx = -0.14;
-            if k == 2, kind = 'surprise'; col = st.surprise; dx = 0.14; end
+            kind = 'normal'; col = st.normal; dx = -0.17;
+            if k == 2, kind = 'surprise'; col = st.surpriseColors{s}; dx = 0.13; end
             f = sprintf('%s_%s_%s', which{r}, st.styleShort{s}, kind);
             if isfinite(S.(f))
                 plot(ax, [s s] + dx, [S.([f '_lo']), S.([f '_hi'])], '-', 'Color', col, 'LineWidth', 2);
                 plot(ax, s + dx, S.(f), 'o', 'MarkerSize', 9, 'MarkerFaceColor', col, 'MarkerEdgeColor', 'w', 'LineWidth', 1);
+            end
+            g = sprintf('%s_%s_%s', whichPos{r}, st.styleShort{s}, kind);     % with the note's position in the fit
+            if isfinite(S.(g))
+                plot(ax, s + dx + 0.10, min(max(S.(g), ylo), yhi), 'd', 'MarkerSize', 8, 'MarkerFaceColor', 'w', 'MarkerEdgeColor', col, 'LineWidth', 1.4);
             end
         end
     end
@@ -125,7 +133,8 @@ for r = 1:2
     if r == 1, ylabel(ax, 'Pull toward the prediction (slope)', 'FontSize', st.font); end
     title(ax, panelNames{r}, 'FontSize', st.fontTitle, 'FontWeight', 'normal');
 end
-entries = {{'dot', st.normal, 'ordinary rounds'}, {'dot', st.surprise, 'shift / stray rounds'}};
+entries = {{'dot', st.normal, 'ordinary rounds'}, {'dot', st.cp, 'shift rounds'}, {'dot', st.ob, 'stray rounds'}, ...
+           {'dot', st.surprise, 'shift / stray, both styles'}, {'diamond', st.both, 'with the note''s position in the fit'}};
 pitch_legend_row(fig, [0.085 0.005 0.9 0.13], entries, ...
     'Slope 0 = no pull, 1 = answer sits on the prediction. Bars: 95% interval (rounds treated as independent). n = 1 participant.', st.font - 1);
 pitch_save_figure(fig, paths.pitch.results, [B.label '_pitch_perceptual_bias_slopes'], opts);

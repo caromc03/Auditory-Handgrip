@@ -34,13 +34,13 @@ vals = [S.lagFinalLo(:); S.lagFinalHi(:); S.lagFirstLo(:); S.lagFirstHi(:); S.la
 vals = vals(isfinite(vals));
 if isempty(vals), vals = [0; 0.5]; end
 ylo = max(-2, min(-0.2, floor(min(vals) * 5) / 5)); yhi = min(2.5, max(0.6, ceil(max(vals) * 5) / 5));
-colFirst = [0.55 0.55 0.55];
+colFirst = st.firstKey;
 for s = 1:3
     ax = axes('Parent', fig, 'Position', pitch_panel_position(1, 3, 1, s, area, [0.05 0]));
     hold(ax, 'on');
     col = st.styleColors{s};
     plot(ax, [lags(1) - 0.5, lags(end) + 0.5], [0 0], '-', 'Color', [0.7 0.7 0.7], 'LineWidth', 1);
-    % first key (grey, open) then final answer (style color, filled)
+    % first key (open) then final answer (style color, filled)
     local_series(ax, lags + 0.10, S.lagFirst(s, :), S.lagFirstLo(s, :), S.lagFirstHi(s, :), colFirst, false, ylo, yhi);
     local_series(ax, lags - 0.10, S.lagFinal(s, :), S.lagFinalLo(s, :), S.lagFinalHi(s, :), col, true, ylo, yhi);
     for k = 1:numel(lags)

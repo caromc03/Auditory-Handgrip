@@ -30,6 +30,15 @@ for s = 1:3
             S.(a), S.([a '_lo']), S.([a '_hi']), S.(b), S.([b '_lo']), S.([b '_hi']), S.([a '_n']));
     end
 end
+fprintf('The same pull with the note''s position on the keyboard in the fit (a check: if it stays close to the plain slope, the pull is not just answers that are off for another reason):\n');
+for s = 1:3
+    t = tags{s};
+    for k = 1:2
+        a = sprintf('biasFinalPos_%s_%s', t, kinds{k}); b = sprintf('biasFirstPos_%s_%s', t, kinds{k});
+        fprintf('  %-12s %-21s final answer %6.3f [%6.3f, %6.3f] | first key %6.3f [%6.3f, %6.3f] | n = %d\n', names{s}, knames{k}, ...
+            S.(a), S.([a '_lo']), S.([a '_hi']), S.(b), S.([b '_lo']), S.([b '_hi']), S.([a '_n']));
+    end
+end
 fprintf('How far the prediction moved toward the new note (slope; 0 = not at all, 1 = all the way):\n');
 for s = 1:3
     t = tags{s};

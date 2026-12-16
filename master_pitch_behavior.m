@@ -10,12 +10,13 @@
 %       lab version    : <id>_grip_training.mat, <id>_grip_session1.mat, <id>_grip_session2.mat
 % WHERE THE RESULTS GO:
 %   analysis/pitch_pilot/P001/behavior/    six figures per participant
-%   analysis/pitch_pilot/group/behavior/   four group figures + group_pitch_summary.csv / .mat
+%   analysis/pitch_pilot/group/behavior/   five group figures + group_pitch_summary.csv / .mat
 %
 % WHAT IS ANALYZED: main sessions 1 and 2 only. The practice errors are printed in the Command
 % Window and kept in the summary table, but are in no figure.
-% GROUPS: people are grouped only by the limit on keys played per answer ('no limit', '3 tries'),
-% which the files themselves say; online and lab runs are not separated.
+% GROUP FIGURES: every person is shown (one line or marker each) with one mean of all of them. The
+% limit on keys played per answer, which the files themselves say, is shown by the marker (filled =
+% '3 tries', open = 'no limit'); online and lab runs are not separated.
 % ERRORS are always "answer minus true note" in semitones (the convention the pitch task stores).
 %
 % Functions are in behavioral_pitch/ (all start with pitch_); see README_pitch_behavior.md.
@@ -63,7 +64,7 @@ if runIndividual
 end
 
 %% ------------------- GROUP ---------------------------------------------
-% -- 5. One dot per participant, split by 'no limit' / '3 tries'; writes group_pitch_summary.csv
+% -- 5. One line or marker per participant (filled = '3 tries', open = 'no limit'); writes group_pitch_summary.csv
 if runGroup
     G = pitch_group_behavior(paths, participants, opts);
 end

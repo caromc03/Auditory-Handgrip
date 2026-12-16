@@ -69,7 +69,7 @@ for s = 1:3
     plot(ax, [-lim lim], [0 0], ':', 'Color', [0.55 0.55 0.55], 'LineWidth', 1);
     plot(ax, [-lim lim], [-lim lim], '--', 'Color', [0.55 0.55 0.55], 'LineWidth', 1);
     sels = {pm & ~P.isSurprise, pm & P.isSurprise};
-    cols = {st.normal, st.surprise};
+    cols = {st.normal, st.surpriseColors{s}};
     names = {'ordinary rounds', st.surpriseNames{s}};
     for k = 1:2
         x = P.noteVsPrediction(sels{k}); y = P.predictionMove(sels{k});
@@ -91,8 +91,9 @@ for s = 1:3
     if s == 1, ylabel(ax, 'New prediction minus previous (semitones)', 'FontSize', st.font); end
 end
 
-entries = {{'dot', st.normal, 'ordinary rounds'}, {'dot', st.surprise, 'shift (changepoint) or stray (oddball) rounds'}, ...
-           {'dashed', [0.55 0.55 0.55], 'prediction moved all the way to the note'}, {'line', [0.72 0.72 0.72], 'perfect prediction'}};
+entries = {{'dot', st.normal, 'ordinary rounds'}, {'dot', st.cp, 'shift rounds'}, {'dot', st.ob, 'stray rounds'}, ...
+           {'dot', st.surprise, 'shift / stray, both styles'}, ...
+           {'dashed', [0.55 0.55 0.55], 'moved all the way to the note'}, {'line', [0.72 0.72 0.72], 'perfect prediction'}};
 pitch_legend_row(fig, [0.065 0.005 0.92 0.075], entries, ...
     'Bottom row: slope 0 = prediction not moved, 1 = moved all the way to the last note. Brackets: 95% interval. Bigger dot = more rounds.', st.font - 1);
 pitch_save_figure(fig, paths.pitch.results, [B.label '_pitch_prediction_accuracy'], opts);

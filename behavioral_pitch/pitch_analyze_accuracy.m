@@ -10,7 +10,7 @@ function S = pitch_analyze_accuracy(paths, B, opts)
 %   top row     note reproduced against note played; dots on the diagonal are exact answers, and a
 %               bigger dot means more rounds on that spot
 %   bottom row  how the errors are spread (reproduced minus played, in half-semitone steps): bars
-%               = final answer, grey line = the first key that was played
+%               = final answer, stepped line = the first key that was played
 % Saves <label>_pitch_perceptual_accuracy.png in paths.pitch.results. S = pitch_participant_summary.
 
 if nargin < 2 || isempty(B), B = pitch_load_participant(paths); end
@@ -65,7 +65,7 @@ for s = 1:3
         histMax = max([histMax, pctFinal, pctFirst]);
         bar(ax, centers, pctFinal, 1, 'FaceColor', col, 'EdgeColor', 'w');
         xs = [centers - 0.25; centers + 0.25]; ys = [pctFirst; pctFirst];
-        plot(ax, xs(:), ys(:), '-', 'Color', [0.45 0.45 0.45], 'LineWidth', 1.4);
+        plot(ax, xs(:), ys(:), '-', 'Color', st.firstKey, 'LineWidth', 1.8);
         notes = {sprintf('mean error %+.2f st', S.(['meanErr_' tag])), sprintf('spread (SD) %.2f st', S.(['sdErr_' tag])), ...
                  sprintf('first key: error size %.2f st', S.(['firstKeyAbsErr_' tag]))};
         nOut = sum(abs(e) > edge + 0.25); nOutFirst = sum(abs(f) > edge + 0.25);
@@ -85,7 +85,7 @@ for s = 1:3
 end
 
 entries = {{'dot', st.both, 'one spot on the keyboard grid (bigger = more rounds)'}, {'line', [0.72 0.72 0.72], 'exact answer'}, ...
-           {'tick', st.both, 'final answer'}, {'line', [0.45 0.45 0.45], 'first key played'}};
+           {'tick', st.both, 'final answer (bars, in the color of the style)'}, {'line', st.firstKey, 'first key played'}};
 pitch_legend_row(fig, [0.065 0.005 0.92 0.075], entries, ...
     'Errors are the answer minus the true note, in semitones (st): positive = reproduced too high. Main sessions only.', st.font - 1);
 pitch_save_figure(fig, paths.pitch.results, [B.label '_pitch_perceptual_accuracy'], opts);
